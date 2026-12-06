@@ -1,6 +1,6 @@
 Empieza con un pequeño taller y construye tu propio imperio del automóvil.
 
-Idle Car Empire es un juego de magnate sobre fabricar coches desde cero. Construye fábricas de carrocerías, de motores, de neumáticos, de vidrio, de pintura, de interiores, de electrónica y de baterías, y una línea de montaje que convierte sus piezas en coches terminados. Los camiones llevan cada pieza por una ciudad 3D llena de vida. Vende los coches en tus concesionarios y mira cómo entra el dinero, incluso cuando no estás.
+Idle Car Empire es un juego idle tycoon de fábricas de coches: fabrícalos desde cero. Sin registro: pulsa «Jugar ahora» y empieza a construir. Construye fábricas de carrocerías, de motores, de neumáticos, de vidrio, de pintura, de interiores, de electrónica y de baterías, y una línea de montaje que convierte sus piezas en coches terminados. Los camiones llevan cada pieza por una ciudad 3D llena de vida. Vende los coches en tus concesionarios y mira cómo entra el dinero, incluso cuando no estás.
 
 CONSTRUYE TODA LA CADENA DE SUMINISTRO
 • 21 tipos de fábricas, cada una abastece a la siguiente, y una fábrica antigua que restaurar en cada zona del mapa
@@ -24,8 +24,8 @@ HAZ CRECER TU IMPERIO
 JUEGA A TU MANERA
 • Tus fábricas siguen produciendo mientras estás sin conexión
 • Una caja gratis en la tienda cada pocas horas y una caja misteriosa cada día
-• Funciona sin conexión una vez creada tu cuenta
-• Tu cuenta guarda tu imperio en la nube: continúa en otro teléfono
+• Funciona sin conexión después del primer inicio
+• Añade un correo para guardar tu imperio en la nube y continuar en otro teléfono
 • Clasificaciones, alianzas y regalos diarios con otros jugadores
 • Ahorro de batería y modo de gráficos bajos para teléfonos antiguos
 • English, Română, Русский, Español, Português, Deutsch

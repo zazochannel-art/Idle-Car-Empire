@@ -1,6 +1,6 @@
 Start with one small workshop and build a car empire of your own.
 
-Idle Car Empire is a tycoon game about making cars from the ground up. Build body works, engine factories, tire, glass, paint, interior, electronics and battery plants, and an assembly line that turns their parts into finished cars. Trucks carry every part across a living 3D city. Sell the cars through your dealers and watch the money roll in, even while you're away.
+Idle Car Empire is an idle car factory tycoon game about making cars from the ground up. No sign-up needed: tap Play now and start building. Build body works, engine factories, tire, glass, paint, interior, electronics and battery plants, and an assembly line that turns their parts into finished cars. Trucks carry every part across a living 3D city. Sell the cars through your dealers and watch the money roll in, even while you're away.
 
 BUILD THE WHOLE SUPPLY CHAIN
 • 21 kinds of factories, each one feeding the next, and an old landmark works to restore in every territory of the map
@@ -24,8 +24,8 @@ GROW YOUR EMPIRE
 PLAY YOUR WAY
 • Your factories keep producing while you're offline
 • A free crate in the shop every few hours and a mystery box every day
-• Plays offline once your account is created
-• Your account keeps your empire in the cloud: continue on another phone
+• Plays offline after the first start
+• Add an email to keep your empire in the cloud and continue on another phone
 • Leaderboards, alliances and daily gifts with other players
 • Battery saver and low-graphics mode for older phones
 • English, Română, Русский, Español, Português, Deutsch

@@ -1,1 +1,1 @@
-Construa fábricas de carros, comande a cadeia de produção e crie seu império.
+Idle tycoon de carros: monte fábricas, produza e lucre até offline.

@@ -1,6 +1,6 @@
 Fang mit einer kleinen Werkstatt an und baue dein eigenes Auto-Imperium auf.
 
-Idle Car Empire ist ein Tycoon-Spiel, in dem du Autos von Grund auf herstellst. Baue Karosseriewerke, Motorenwerke, Reifen-, Glas-, Lack-, Innenausstattungs-, Elektronik- und Batteriewerke und ein Montageband, das ihre Teile zu fertigen Autos zusammensetzt. Lkw bringen jedes Teil durch eine lebendige 3D-Stadt. Verkaufe die Autos über deine Autohäuser und sieh zu, wie das Geld fließt – sogar, während du weg bist.
+Idle Car Empire ist ein Idle-Tycoon-Spiel rund um deine Autofabrik: Du stellst Autos von Grund auf her. Keine Anmeldung nötig: Tippe auf „Jetzt spielen“ und leg los. Baue Karosseriewerke, Motorenwerke, Reifen-, Glas-, Lack-, Innenausstattungs-, Elektronik- und Batteriewerke und ein Montageband, das ihre Teile zu fertigen Autos zusammensetzt. Lkw bringen jedes Teil durch eine lebendige 3D-Stadt. Verkaufe die Autos über deine Autohäuser und sieh zu, wie das Geld fließt – sogar, während du weg bist.
 
 BAUE DIE GANZE LIEFERKETTE
 • 21 Werksarten, jede beliefert die nächste, und in jedem Gebiet der Karte ein altes Werk zum Wiederaufbauen
@@ -24,8 +24,8 @@ LASS DEIN IMPERIUM WACHSEN
 SPIEL, WIE DU WILLST
 • Deine Werke produzieren weiter, während du offline bist
 • Alle paar Stunden eine Gratiskiste im Shop und jeden Tag eine Wunderbox
-• Läuft offline, sobald dein Konto erstellt ist
-• Dein Konto speichert dein Imperium in der Cloud: Spiel auf einem anderen Handy weiter
+• Läuft nach dem ersten Start auch offline
+• Füge eine E-Mail hinzu, um dein Imperium in der Cloud zu sichern und auf einem anderen Handy weiterzuspielen
 • Bestenlisten, Allianzen und tägliche Geschenke mit anderen Spielern
 • Energiesparmodus und Grafik-Sparmodus für ältere Handys
 • English, Română, Русский, Español, Português, Deutsch
