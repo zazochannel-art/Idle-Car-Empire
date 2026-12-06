@@ -15,10 +15,10 @@ import type { GameEvent } from "./types";
 const T0 = Date.UTC(2026, 2, 1, 12);
 const ENGINE = Co.plotsFor("engineFactory")[0];
 
-/** A new company that may build its Engine Factory (12 bodies made). */
+/** A new company that may build its Engine Factory (5 bodies made). */
 function ready() {
   const s = createInitialState(T0);
-  s.lifetime.parts.body = 12;
+  s.lifetime.parts.body = 5;
   s.cash = 1e6;
   return s;
 }
@@ -45,11 +45,11 @@ describe("land plots", () => {
     const s = createInitialState(T0);
     s.cash = 1e6;
     expect(Co.plotStatus(s, STARTER_PLOT)).toBe("operational");
-    expect(Co.plotStatus(s, ENGINE)).toBe("locked"); // 12 bodies first
-    expect(Co.landLock(s, ENGINE)).toEqual({ kind: "chain", lock: { kind: "made", item: "body", n: 12, have: 0 } });
+    expect(Co.plotStatus(s, ENGINE)).toBe("locked"); // 5 bodies first
+    expect(Co.landLock(s, ENGINE)).toEqual({ kind: "chain", lock: { kind: "made", item: "body", n: 5, have: 0 } });
     const far = Co.plotsFor("glassFactory")[0];
     expect(Co.landLock(s, far)).toEqual({ kind: "zone", zone: plotOf(far)!.zone });
-    s.lifetime.parts.body = 12;
+    s.lifetime.parts.body = 5;
     expect(Co.plotStatus(s, ENGINE)).toBe("available");
     const land = Co.landCost(s, ENGINE);
     const cash = s.cash;

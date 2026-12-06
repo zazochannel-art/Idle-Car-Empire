@@ -223,7 +223,7 @@ export function nextGoals(s: GameState, snap: EconomySnapshot, max = 3): Goal[] 
     if (node) goals.push({ kind: "research", icon: "🔬", research: node.id, points: node.cost });
   }
 
-  // A production milestone that unlocks the next plant (25 bodies → Engine Factory).
+  // A production milestone that unlocks the next plant (5 bodies → Engine Factory).
   for (const p of PLANTS) {
     const lock = hasPlant(s, p.id) ? null : plantLock(s, p.id);
     if (lock?.kind !== "made") continue;
@@ -285,8 +285,12 @@ export function nextGoals(s: GameState, snap: EconomySnapshot, max = 3): Goal[] 
   }
   const plantGoal = goals.find((g) => g.kind === "plant");
   if (best && best.cost <= s.cash && best.cost + reserve > s.cash) best = null;
-  // before the first car, everything goes towards the next plant of the chain (no detours)
-  const firstCarFocus = !s.chain.firstCar && !!plantGoal;
+  // before the first car, everything goes towards the next plant of the chain (no detours), also while
+  // the Engine Factory is still locked: the starting cash then pays for it and the Assembly Plant, and
+  // the first car comes in ~8 minutes. Upgrades bought with it meant 20 more minutes of saving up at a
+  // few dollars a second, and most new players left in that wait (funnel, Dec 2026). The upgrades come
+  // back with the first car, paid by its reward (config/achievements.ts, first_car).
+  const firstCarFocus = !s.chain.firstCar;
   if (firstCarFocus) best = null;
   // the next plant is "far" when it takes more than ~10 minutes of income to save up for it
   const far = !plantGoal || ("cost" in plantGoal && plantGoal.cost - s.cash > Math.max(s.cash * 2, snap.incomePerSec * 600));

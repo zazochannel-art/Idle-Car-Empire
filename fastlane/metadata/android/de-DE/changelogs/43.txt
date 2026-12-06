@@ -1,0 +1,5 @@
+Neu in 1.4.5:
+• Dein erstes Auto in etwa 8 Minuten statt einer halben Stunde: das Motorenwerk öffnet nach 5 Karosserien
+• Vor dem ersten Auto spart „Als Nächstes“ dein Geld für das Motorenwerk und das Automontagewerk
+• Belohnung für das erste Auto: 10.000 $ für deine ersten Upgrades
+• Fehlerbehebungen und Stabilität

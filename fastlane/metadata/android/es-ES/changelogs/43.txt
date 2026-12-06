@@ -1,0 +1,5 @@
+Novedades de 1.4.5:
+• Tu primer coche en unos 8 minutos en lugar de media hora: la Fábrica de motores se abre tras 5 carrocerías
+• Antes del primer coche, «Lo siguiente» guarda tu dinero para la Fábrica de motores y la Planta de ensamblaje
+• Premio por el primer coche: 10.000 $ para tus primeras mejoras
+• Correcciones y estabilidad

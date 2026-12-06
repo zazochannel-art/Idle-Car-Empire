@@ -1,0 +1,5 @@
+Novidades da 1.4.5:
+• Seu primeiro carro em cerca de 8 minutos em vez de meia hora: a Fábrica de motores abre após 5 carrocerias
+• Antes do primeiro carro, “O que vem a seguir” guarda seu dinheiro para a Fábrica de motores e a Montadora de carros
+• Prêmio pelo primeiro carro: US$ 10.000 para suas primeiras melhorias
+• Correções e estabilidade

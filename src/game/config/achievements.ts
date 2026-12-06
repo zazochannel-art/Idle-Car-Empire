@@ -28,7 +28,9 @@ export const ACHIEVEMENTS: AchievementConfig[] = [
   { id: "scientist", name: "Scientist", description: "Complete 3 research projects.", icon: "🔬", condition: { type: "metric", metric: "researchDone", target: 3 }, reward: { rp: 25 } },
   { id: "millionaire", name: "Millionaire", description: "Earn $1,000,000.", icon: "💰", condition: { type: "metric", metric: "moneyEarned", target: 1e6 }, reward: { cash: 100_000 } },
   { id: "supply_chain", name: "Supply Chain", description: "Own 6 different kinds of plant.", icon: "🔗", condition: { type: "metric", metric: "plantTypes", target: 6 }, reward: { rp: 100 } },
-  { id: "first_car", name: "First Car", description: "Complete your first car.", icon: "🚗", condition: { type: "metric", metric: "carsProduced", target: 1 }, reward: { rp: 200 } },
+  // the cash pays for the first upgrades: until the first car the starting cash goes into the Engine
+  // Factory and the Assembly Plant (engine/insights.ts, firstCarFocus)
+  { id: "first_car", name: "First Car", description: "Complete your first car.", icon: "🚗", condition: { type: "metric", metric: "carsProduced", target: 1 }, reward: { cash: 10_000, rp: 200 } },
   { id: "first_customer", name: "First Customer", description: "Sell your first car.", icon: "🤝", condition: { type: "metric", metric: "carsSold", target: 1 }, reward: { incomeSeconds: 120 } },
   { id: "showroom", name: "Showroom Floor", description: "Sell 100 cars.", icon: "🏪", condition: { type: "metric", metric: "carsSold", target: 100 }, reward: { incomeSeconds: 600 } },
   { id: "mega_factory", name: "Mega Factory", description: "Upgrade a plant to Mega Factory (Level 8).", icon: "🏗️", condition: { type: "metric", metric: "maxFactoryLevel", target: 8 }, reward: { rp: 500 } },
