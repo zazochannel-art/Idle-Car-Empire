@@ -15,6 +15,7 @@ import { buyDealer, hireManager, upgradeDealer } from "../src/game/engine/action
 import { nextGoals, restockLow } from "../src/game/engine/insights";
 import { formatMoney } from "../src/game/format";
 import { checkInvariants } from "./invariants";
+import { checkAchievements } from "../src/game/engine/progress";
 import * as Rc from "../src/game/engine/racing";
 import { RACING_DISTRICT } from "../src/game/config/racing";
 import { CAR_BY_ID } from "../src/game/config/cars";
@@ -137,7 +138,11 @@ for (let t = 0; t < hours * 3600; t++) {
     snap = snapshot(s);
     if (full) s.lastActiveAt = t * 1000;
   }
-  if (t % 5 === 0) snap = snapshot(s);
+  // the game pays achievement rewards on every commit (store/game-store.ts)
+  if (t % 5 === 0) {
+    snap = snapshot(s);
+    if (checkAchievements(s, snap).length) snap = snapshot(s);
+  }
   const before = s.cash;
   const owedBefore = s.chain.owed;
   const hadCar = s.chain.firstCar;

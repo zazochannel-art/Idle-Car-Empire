@@ -126,6 +126,24 @@ prietenul primește cadoul fără să scrie nimic. Un creator poate da și el li
 (cu codul lui în loc de `ABC234`). În Play Console → *Statistics → Acquisition*, instalările
 din aceste linkuri apar la sursa `invite`.
 
+### Un link pe fiecare canal de promovare
+
+Vârfurile de instalări din noiembrie 2026 au venit din promovare, dar Play Console nu putea spune din
+care canal. Pune în fiecare postare linkul canalului ei (fără cod în joc, Play numără singur):
+
+| Canal | Link |
+| --- | --- |
+| TikTok | `https://play.google.com/store/apps/details?id=com.zazochannel.idlecarempire&referrer=utm_source%3Dtiktok%26utm_campaign%3Dpromo` |
+| Instagram | `https://play.google.com/store/apps/details?id=com.zazochannel.idlecarempire&referrer=utm_source%3Dinstagram%26utm_campaign%3Dpromo` |
+| YouTube | `https://play.google.com/store/apps/details?id=com.zazochannel.idlecarempire&referrer=utm_source%3Dyoutube%26utm_campaign%3Dpromo` |
+| Facebook | `https://play.google.com/store/apps/details?id=com.zazochannel.idlecarempire&referrer=utm_source%3Dfacebook%26utm_campaign%3Dpromo` |
+| Telegram | `https://play.google.com/store/apps/details?id=com.zazochannel.idlecarempire&referrer=utm_source%3Dtelegram%26utm_campaign%3Dpromo` |
+
+`utm_campaign` poate fi schimbat pe fiecare val (ex. `dec2026`). În Play Console → *Statistics → User
+acquisition*, cu sursa de trafic filtrată pe „ads and referrals”, apar „UTM source” și „UTM campaign”:
+câte vizite și instalări a adus fiecare canal. Jocul citește din link doar sursa `invite` (codurile de
+creator, mai sus); celelalte surse nu schimbă nimic în joc.
+
 ## 7. Comunitate
 
 - Un server Discord cu canale: #anunțuri, #idei, #bug-uri, #imperiul-meu (capturi), pe limbi.

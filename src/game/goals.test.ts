@@ -28,6 +28,19 @@ describe("what's-next goals: research and slow dealers", () => {
     expect(g && g.kind === "research" && g.research).toBe(cheapest.id);
   });
 
+  it("no upgrade goal before the first car, also while the Engine Factory is still locked", () => {
+    // the starting cash is for the Engine Factory and the Assembly Plant (first car in ~8 minutes)
+    const s = createInitialState(T0);
+    s.cash = 1e6;
+    const goals = nextGoals(s, snapshot(s), 10);
+    expect(goals.some((g) => g.kind === "made")).toBe(true);
+    expect(goals.some((g) => g.kind === "upgrade")).toBe(false);
+    // from the first car on, upgrades are suggested again
+    const after = selling();
+    after.cash = 1e6;
+    expect(nextGoals(after, snapshot(after), 10).some((g) => g.kind === "upgrade")).toBe(true);
+  });
+
   it("no research goal before the first car (the start stays on the chain)", () => {
     const s = createInitialState(T0);
     s.rp = 1e9;

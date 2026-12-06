@@ -1,0 +1,5 @@
+Noutăți în 1.4.5:
+• Prima mașină în aproximativ 8 minute în loc de o jumătate de oră: Fabrica de motoare se deschide după 5 caroserii
+• Până la prima mașină, „Ce urmează” îți păstrează banii pentru Fabrica de motoare și Fabrica de asamblare
+• Recompensă pentru prima mașină: 10.000 $ pentru primele îmbunătățiri
+• Reparații și stabilitate

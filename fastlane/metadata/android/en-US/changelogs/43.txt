@@ -1,0 +1,5 @@
+What's new in 1.4.5:
+• Your first car in about 8 minutes instead of half an hour: the Engine Factory opens after 5 bodies
+• Before the first car, "What's next" saves your cash for the Engine Factory and the Assembly Plant
+• First car reward: $10,000 for your first upgrades
+• Fixes and stability

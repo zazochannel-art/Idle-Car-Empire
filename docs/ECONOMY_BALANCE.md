@@ -218,3 +218,31 @@ Still true from Nov 9 (not touched): prices in ⭐ are "time of income" (a 24 h 
 company is), and the shop's money packs are 30 minutes of income each. The packs are now limited to 10 a
 day each (`SHOP.packsPerDay`) and the mystery box to 5 (`SHOP.boxesPerDay`): without a limit, 20 ads
 paid out 10 hours of income a day.
+
+## 10. The first car in ~8 minutes (Dec 6, 2026)
+
+The funnel (`analytics.funnel_report`, Oct 15 – Dec 5) showed where new players leave: 93 made a first
+body, only **14** built the Engine Factory (median 13.5 min), 10 made a first car (median 30 min). The
+goal-following bot showed why: before the first car the goals suggested speed upgrades of the Body
+Works while the Engine Factory was still locked, so the starting $10K went into a plant whose bodies
+sell at ~10% margin, and the player then saved for 20 minutes at a few dollars a second for the
+Engine Factory and the Assembly Plant.
+
+| Change | Before | After |
+|---|---|---|
+| Engine Factory unlock (`unlockMade` in `config/chain.ts`) | 12 bodies (9 min at 45 s each) | **5** (the starting stock + the tutorial's order) |
+| Upgrade goals before the first car (`firstCarFocus` in `engine/insights.ts`) | hidden only once a plant was buildable | hidden until the first car |
+| `first_car` achievement (`config/achievements.ts`) | 200 RP | **$10,000** + 200 RP: the upgrades come after the first car |
+
+`scripts/goal-bot.ts` now pays achievement rewards like the game does (store/game-store.ts `commit`), so
+the "before" numbers below are re-measured with that bot, not the ones in section 9.
+
+| Bot | Before | After |
+|---|---|---|
+| Goal-follower: Engine Factory · Assembly Plant · first car | 10:00 · 15:00 · **16:24** | 4:00 · 6:50 · **8:24** |
+| Goal-follower `3 q`: 1 h · 3 h earned | $1.0M · $21M | $1.1M · $15M |
+| Goal-follower `24 q`: 10 h · 24 h earned / steady | $847M · $8.5B / $156K/s | $805M · $5.1B / $150K/s |
+| Full player `24 full`: 1 h · 3 h · 10 h · 24 h earned | $1.0M · $27M · $273M · $3.1B | $1.1M · $34M · $982M · **$12.2B** |
+
+The `q` bot's later totals move both ways with the order of its choices (its 24 h steady income is the
+same); the full player is ahead at every checkpoint. Fuzz (`fuzz.ts`, 20,000 steps): 0 issues.

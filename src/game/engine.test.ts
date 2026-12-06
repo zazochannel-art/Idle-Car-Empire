@@ -53,8 +53,8 @@ function run(s: GameState, seconds: number, step = 0.5): GameEvent[] {
 }
 
 function build(s: GameState, plot: string, type: PlantType, units = 30) {
-  // the Engine Factory unlocks after 12 bodies
-  s.lifetime.parts.body = Math.max(s.lifetime.parts.body, 12);
+  // the Engine Factory unlocks after 5 bodies
+  s.lifetime.parts.body = Math.max(s.lifetime.parts.body, 5);
   s.cash += Ch.plantBuildCost(s, type);
   expect(C.buildStructure(s, plot, type)).toBe(true);
   finish(s);
@@ -185,9 +185,9 @@ describe("growing the chain", () => {
     const s = createInitialState(T0);
     const a = P("engineFactory");
     const b = P("assemblyPlant");
-    // the Engine Factory needs 12 bodies first
-    expect(Ch.plantLock(s, "engineFactory")).toEqual({ kind: "made", item: "body", n: 12, have: 0 });
-    s.lifetime.parts.body = 12;
+    // the Engine Factory needs 5 bodies first
+    expect(Ch.plantLock(s, "engineFactory")).toEqual({ kind: "made", item: "body", n: 5, have: 0 });
+    s.lifetime.parts.body = 5;
     expect(Ch.plantLock(s, "engineFactory")).toBeNull();
     expect(Ch.plantLock(s, "tireFactory")).toEqual({ kind: "plant", plant: "engineFactory" });
     expect(Ch.plantLock(s, "interiorFactory")).toEqual({ kind: "plant", plant: "assemblyPlant" });
@@ -257,9 +257,9 @@ describe("tyre supplier and unlock moments", () => {
     expect(U.claimUnlock(s, "car", "city")).toBe(bonus);
     expect(s.cash).toBe(cash + bonus);
     expect(U.claimUnlock(s, "car", "city")).toBe(0);
-    // a new kind of plant on the menu: the Engine Factory after 12 bodies
+    // a new kind of plant on the menu: the Engine Factory after 5 bodies
     expect(U.openPlantTypes(s).has("engineFactory")).toBe(false);
-    s.lifetime.parts.body = 12;
+    s.lifetime.parts.body = 5;
     expect(U.openPlantTypes(s).has("engineFactory")).toBe(true);
   });
 
@@ -924,7 +924,7 @@ describe("smarter guidance", () => {
     expect(currentTip(s)).toBe("start");
     s.tips.push("start");
     expect(currentTip(s)).toBeNull();
-    s.lifetime.parts.body = 12;
+    s.lifetime.parts.body = 5;
     expect(currentTip(s)).toBe("engine");
   });
 });
