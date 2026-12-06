@@ -2,7 +2,7 @@
   "_comment": "",
   "sources": {
     "ph-map": {
-      "path": "../../fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg",
+      "path": "assets/gameplay/screenshots/play-1.jpg",
       "type": "screenshot",
       "real": true,
       "origin": "Google Play store listing screenshot (real in-game capture, fastlane/metadata/android/en-US)",
@@ -24,7 +24,7 @@
       ]
     },
     "ph-factory": {
-      "path": "../../fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg",
+      "path": "assets/gameplay/screenshots/play-2.jpg",
       "type": "screenshot",
       "real": true,
       "origin": "Google Play store listing screenshot (real in-game capture, fastlane/metadata/android/en-US)",
@@ -46,7 +46,7 @@
       ]
     },
     "ph-models": {
-      "path": "../../fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg",
+      "path": "assets/gameplay/screenshots/play-3.jpg",
       "type": "screenshot",
       "real": true,
       "origin": "Google Play store listing screenshot (real in-game capture, fastlane/metadata/android/en-US)",
@@ -67,7 +67,7 @@
       ]
     },
     "ph-racing": {
-      "path": "../../fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg",
+      "path": "assets/gameplay/screenshots/play-4.jpg",
       "type": "screenshot",
       "real": true,
       "origin": "Google Play store listing screenshot (real in-game capture, fastlane/metadata/android/en-US)",
@@ -87,7 +87,7 @@
       ]
     },
     "ph-research": {
-      "path": "../../fastlane/metadata/android/en-US/images/phoneScreenshots/7.jpg",
+      "path": "assets/gameplay/screenshots/play-7.jpg",
       "type": "screenshot",
       "real": true,
       "origin": "Google Play store listing screenshot (real in-game capture, fastlane/metadata/android/en-US)",
@@ -107,7 +107,7 @@
       ]
     },
     "ph-missions": {
-      "path": "../../fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg",
+      "path": "assets/gameplay/screenshots/play-8.jpg",
       "type": "screenshot",
       "real": true,
       "origin": "Google Play store listing screenshot (real in-game capture, fastlane/metadata/android/en-US)",

@@ -103,12 +103,16 @@ keeps them within Google Play's limits, with release notes for the current
 | 10" tablet screenshots, 2560×1440 | `en-US/images/tenInchScreenshots/` |
 
 The screenshots are the real game (a late-game company, a June noon so no
-season shows) rendered in a browser; the leaderboard's other players are
-made up for the picture. Play shows a language's own screenshots, and the
-English ones where a language has none (tablets).
+season shows) rendered in a browser, with a headline over each; the
+leaderboard's and the alliance's other players are made up for the picture.
+`scripts/store-screens.mjs` makes the phone screenshots, the feature graphic
+(`feature`) and a short vertical video (`video`); its first lines say how.
+Play shows a language's own screenshots, and the English ones where a
+language has none (tablets).
 
-**Category**: Game → Simulation. **Tags** (up to 5): Tycoon, Idle, Business,
-Management, Simulation.
+**Category**: Game → Simulation. **Tags** (up to 5), as set in the console:
+Simulation, Clicker, the business simulation tag and the business strategy
+tag.
 
 **Contact details**: email `idlecarempire@gmail.com` (required, public), website
 `https://zazochannel-art.github.io/Idle-Car-Empire/`.
