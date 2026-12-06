@@ -254,7 +254,8 @@ details* or the email names the policy.
 
 `play-publish.yml` builds the signed bundle and uploads it, with the release
 notes, to the track you choose (as a *draft* by default, to roll out from Play
-Console). It needs the upload key secrets and one more secret, a Google Cloud
+Console). With *listing_only* it uploads just the store listing, no build and no
+release. It needs the upload key secrets and one more secret, a Google Cloud
 **service account** key that Play Console trusts:
 
 1. Google Cloud Console → create a project (or pick one) → *APIs & Services*
