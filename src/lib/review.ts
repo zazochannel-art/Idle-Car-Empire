@@ -1,5 +1,5 @@
 // The store's own rating card (Google Play's in-app review, the App Store's rating prompt) at a
-// good moment: a player who has played for a few days and built a fair number of cars, just
+// good moment: a player who came back after a day and built a few cars, just
 // after collecting the offline earnings. At most once in REVIEW.gapDays on a device; the stores
 // add their own limits (they may show nothing), and the game never learns what the player did.
 import type { GameState } from "@/game/types";
@@ -10,9 +10,9 @@ const DAY = 86_400_000;
 
 export const REVIEW = {
   /** Days since the company was founded. */
-  minDays: 2,
+  minDays: 1,
   /** Cars built in all (an engaged player, not one still in the tutorial). */
-  minCars: 100,
+  minCars: 20,
   /** Days between two asks on this device. */
   gapDays: 45,
 };

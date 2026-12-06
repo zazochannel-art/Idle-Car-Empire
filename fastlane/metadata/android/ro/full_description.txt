@@ -1,6 +1,6 @@
 Pornește de la un mic atelier și construiește-ți propriul imperiu auto.
 
-Idle Car Empire este un joc tycoon despre fabricarea mașinilor de la zero. Construiește fabrici de caroserii și de motoare, uzine de anvelope, sticlă, vopsea, interioare, electronică și baterii, plus o linie de asamblare care transformă piesele lor în mașini gata de drum. Camioanele duc fiecare piesă printr-un oraș 3D plin de viață. Vinde mașinile prin dealerii tăi și vezi cum vin banii, chiar și când nu joci.
+Idle Car Empire este un joc idle tycoon cu fabrici auto, despre fabricarea mașinilor de la zero. Fără înregistrare: apeși „Joacă acum” și începi să construiești. Construiește fabrici de caroserii și de motoare, uzine de anvelope, sticlă, vopsea, interioare, electronică și baterii, plus o linie de asamblare care transformă piesele lor în mașini gata de drum. Camioanele duc fiecare piesă printr-un oraș 3D plin de viață. Vinde mașinile prin dealerii tăi și vezi cum vin banii, chiar și când nu joci.
 
 CONSTRUIEȘTE ÎNTREG LANȚUL DE PRODUCȚIE
 • 21 de tipuri de fabrici, fiecare o alimentează pe următoarea, și câte o uzină veche de restaurat în fiecare zonă a hărții
@@ -24,8 +24,8 @@ DEZVOLTĂ-ȚI IMPERIUL
 JOACĂ CUM VREI
 • Fabricile produc și cât ești offline
 • O ladă gratuită în magazin la câteva ore și o cutie surpriză în fiecare zi
-• Merge offline după ce îți creezi contul
-• Contul îți păstrează imperiul în cloud: continui pe alt telefon
+• Merge offline după prima pornire
+• Adaugă un email ca să păstrezi imperiul în cloud și să continui pe alt telefon
 • Clasamente, alianțe și cadouri zilnice cu alți jucători
 • Economie de baterie și grafică redusă pentru telefoane mai vechi
 • English, Română, Русский, Español, Português, Deutsch

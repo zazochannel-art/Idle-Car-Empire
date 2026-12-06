@@ -1,0 +1,2 @@
+Neu in 1.4.6:
+• Kleine Verbesserungen und Fehlerbehebungen

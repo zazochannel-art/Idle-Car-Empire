@@ -25,6 +25,10 @@ on:
         description: "Also upload the store listing (texts, icon, feature graphic, screenshots)"
         type: boolean
         default: false
+      listing_only:
+        description: "Only the store listing: texts, icon, feature graphic, screenshots (no build, no release; the other inputs are ignored)"
+        type: boolean
+        default: false
       update_priority:
         description: "In-app update priority 0-5 (0: none; 4 or 5: the game makes the update required for older builds, docs/android/play-store.md). Only for a build that older ones must not outlive."
         type: choice
@@ -39,8 +43,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  listing:
+    name: Upload the store listing
+    if: ${{ inputs.listing_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload texts and images
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ] || { echo "::error::Missing repository secret: PLAY_SERVICE_ACCOUNT_JSON (docs/android/play-store.md)"; exit 1; }
+          sudo gem install fastlane --no-document --quiet
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play.json"
+          fastlane supply             --package_name com.zazochannel.idlecarempire             --json_key "$RUNNER_TEMP/play.json"             --metadata_path fastlane/metadata/android             --skip_upload_apk true             --skip_upload_aab true             --skip_upload_changelogs true
+          rm -f "$RUNNER_TEMP/play.json"
   publish:
     name: Build and upload
+    if: ${{ !inputs.listing_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
