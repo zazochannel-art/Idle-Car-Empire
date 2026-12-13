@@ -40,7 +40,7 @@ const LOCALES = { en: ["en-US", "en-US"], ro: ["ro", "ro-RO"], ru: ["ru-RU", "ru
 const PLAY_NOW = { en: "Play now", ro: "Joacă acum", ru: "Играть сейчас", es: "Jugar ahora", pt: "Jogar agora", de: "Jetzt spielen" };
 const FLOOR = { en: "Factory floor", ro: "Interiorul fabricii", ru: "Цех завода", es: "Planta de fábrica", pt: "Chão de fábrica", de: "Werkshalle" };
 /** The Empire menu's tiles, by place. */
-const TILE = { economy: 2, racing: 3, leaderboard: 5, alliance: 6, models: 7, research: 8 };
+const TILE = { story: 1, economy: 2, racing: 3, leaderboard: 5, alliance: 6, models: 7, research: 8 };
 
 // ---- the build, served as the app's web view would load it
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".glb": "model/gltf-binary", ".txt": "text/plain", ".mp3": "audio/mpeg" };
@@ -60,16 +60,16 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 
 // ---- the company in the pictures
 const base = JSON.parse(readFileSync(join(WORK, "save.json"), "utf8")).state;
-function company(lang, awayHours, save) {
+function company(lang, awayHours, save, now) {
   const s = structuredClone(save ? JSON.parse(readFileSync(join(WORK, save), "utf8")).state : base);
   const cash = s.cash;
   Object.assign(s.settings, { lang, sound: false, music: false, autoRecall: "pay" });
   s.brand.name = "Apex Motors";
   s.cash = 48_600_000;
-  s.login = { day: "2027-06-15", streak: 3, claimed: true };
-  s.createdAt = NOW - 12 * 86400e3;
-  s.runStartedAt = NOW - 2 * 86400e3;
-  s.lastActiveAt = NOW - awayHours * 3600e3;
+  s.login = { day: new Date(now).toLocaleDateString("sv"), streak: 3, claimed: true };
+  s.createdAt = now - 12 * 86400e3;
+  s.runStartedAt = now - 2 * 86400e3;
+  s.lastActiveAt = now - awayHours * 3600e3;
   // a second save is shown as it is: its own money, not the late game's
   if (save) s.cash = cash;
   return s;
@@ -111,7 +111,9 @@ function fakeSupabase(state) {
 // ---- the player
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu", "--autoplay-policy=no-user-gesture-required"] });
 
-async function open(lang, awayHours, size = { viewport: { width: 390, height: 609 }, deviceScaleFactor: 2.4 }, tweak = (s) => s, save) {
+async function open(lang, awayHours, size = { viewport: { width: 390, height: 609 }, deviceScaleFactor: 2.4 }, tweak = (s) => s, save, { date, time } = {}) {
+  // another date brings the season's looks (December: snow); keep it before NOW, so the sign-in is still good
+  const now = date ? new Date(date).getTime() : NOW;
   // 390×609 at 2.4 is the 936×1462 the picture's frame takes
   const ctx = await browser.newContext({ ...size, isMobile: true, hasTouch: true, locale: LOCALES[lang][1] });
   await ctx.addInitScript((now) => {
@@ -126,8 +128,10 @@ async function open(lang, awayHours, size = { viewport: { width: 390, height: 60
         return Real.now() + off;
       }
     };
-  }, NOW);
-  await ctx.route(`${SUPABASE}/**`, fakeSupabase(tweak(company(lang, awayHours, save))));
+  }, now);
+  // the map's lights: "evening" or "night" instead of the clock's noon
+  if (time) await ctx.addInitScript((t) => localStorage.setItem("idle-car-empire:time", t), time);
+  await ctx.route(`${SUPABASE}/**`, fakeSupabase(tweak(company(lang, awayHours, save, now))));
   const page = await ctx.newPage();
   page.setDefaultTimeout(30_000);
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
@@ -375,9 +379,52 @@ const panel = (tile, tab) => async (page) => {
   await page.waitForTimeout(1500);
 };
 
+/** The map alone, a little closer: no panels, buttons or labels. */
+const scenery = async (page) => {
+  await map(page);
+  await page.mouse.move(216, 384);
+  await page.mouse.wheel(0, -520);
+  await page.waitForTimeout(2500);
+  await page.addStyleTag({ content: "body *{visibility:hidden!important} canvas{visibility:visible!important} canvas ~ canvas{visibility:hidden!important}" });
+  // the minimap is a canvas too
+  await page.evaluate(() => {
+    for (const c of document.querySelectorAll("canvas")) if (c.clientWidth < innerWidth / 2) c.style.setProperty("visibility", "hidden", "important");
+  });
+  await page.waitForTimeout(1500);
+};
+/** Kaiser's card alone, in the middle of the screen and in big letters. */
+const rivalCard = async (page) => {
+  await panel(TILE.story)(page);
+  await page.getByText("Otto Kaiser", { exact: false }).first().evaluate((el) => {
+    const card = el.closest(".rounded-xl:not(.bg-white)");
+    card.id = "rival";
+    // out of the sheet, which is moved by a transform and would hold a fixed card inside it
+    for (let p = card.parentElement; p; p = p.parentElement) p.style.setProperty("transform", "none", "important");
+  });
+  await page.addStyleTag({ content: `#rival{position:fixed!important;left:10px;right:10px;top:230px;z-index:2147483647;box-shadow:0 0 0 200vmax #141b30!important}
+  #rival .bg-white{font-size:25px!important;padding:14px!important}
+  #rival [class*="text-[11px]"]{font-size:15px!important}
+  #rival .size-14{width:76px;height:76px;font-size:44px}
+  #rival button{height:56px;font-size:22px}` });
+  await page.waitForTimeout(1000);
+};
+/** A slow drag while filming, so the city glides past. */
+const glide = async (page) => {
+  await page.mouse.move(300, 440);
+  await page.mouse.down();
+  for (let i = 1; i <= 90; i++) {
+    await page.mouse.move(300 - i * 1.6, 440 - i * 0.5);
+    await page.waitForTimeout(45);
+  }
+  await page.mouse.up();
+};
+const WINTER_DAY = "2026-12-15T12:00:00";
+const WINTER_NIGHT = "2026-12-15T22:00:00";
+
 /**
  * A video: its clips (recorded from the game, or one still picture) and its scenes, in order. A
- * scene shows a clip from `from` seconds on, with a slow zoom and two lines at height `y`;
+ * scene shows a clip from `from` seconds on, with a slow zoom (held on `focus`, a point of the
+ * picture in halves, thirds…) and two lines at height `y`; a clip's `act` plays while it is filmed;
  * the last one is the end card. `bar` is where the game's music starts.
  */
 const VIDEOS = {
@@ -439,6 +486,81 @@ const VIDEOS = {
       { seconds: 3.5, lines: ["How big can yours", "get? Free to play"] },
     ],
   },
+  winter: {
+    bar: 32,
+    clips: {
+      summer: { setup: scenery, act: glide, seconds: 4 },
+      snow: { date: WINTER_DAY, setup: scenery, act: glide, seconds: 4 },
+      night: { date: WINTER_NIGHT, setup: scenery, act: glide, seconds: 4.5 },
+    },
+    scenes: [
+      { clip: "summer", seconds: 3.5, y: 300, lines: ["This is my", "car city"] },
+      { clip: "snow", seconds: 4, y: 300, lines: ["Then December", "came"] },
+      { clip: "night", seconds: 4.5, y: 300, zoom: [1, 1.12], lines: ["And at night", "it lights up"] },
+      { seconds: 3, lines: ["Build yours free", "on Google Play"] },
+    ],
+  },
+  offline: {
+    bar: 40,
+    clips: {
+      back: {
+        away: 8,
+        setup: async (page) => {
+          await dialog(page).waitFor();
+          await page.waitForTimeout(500);
+        },
+        act: async (page) => {
+          await page.waitForTimeout(3500);
+          // down to the profit and the button, as a player would
+          await dialog(page).evaluate((d) => {
+            const box = [d, ...d.querySelectorAll("*")].find((e) => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+            box?.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+          });
+          await page.waitForTimeout(3500);
+          await dialog(page).getByRole("button", { name: /collect/i }).first().click();
+          await page.waitForTimeout(2000);
+          await page.getByRole("button", { name: /^\s*upgrade/i }).filter({ visible: true }).last().click();
+          await page.waitForTimeout(1500);
+          for (let i = 0; i < 7; i++) {
+            await page.getByRole("button", { name: /upgrade\s*\$/i }).filter({ visible: true }).first().click();
+            await page.waitForTimeout(600);
+          }
+        },
+        seconds: 15,
+      },
+    },
+    scenes: [
+      { clip: "back", from: 0, seconds: 3.5, y: 1500, lines: ["I closed the game", "for 8 hours"] },
+      { clip: "back", from: 3.5, seconds: 3, y: 1200, lines: ["My factory never", "stopped"] },
+      { clip: "back", from: 6.5, seconds: 3, y: 1240, lines: ["One tap and it's", "all mine"] },
+      { clip: "back", from: 9.5, seconds: 5, y: 330, lines: ["Then I upgraded", "everything"] },
+      { seconds: 3, lines: ["Earn while you", "sleep. Free"] },
+    ],
+  },
+  rival: {
+    bar: 48,
+    clips: {
+      story: {
+        setup: rivalCard,
+        act: async (page) => {
+          for (let i = 0; i < 3; i++) {
+            await page.waitForTimeout(3000);
+            await page.getByRole("button", { name: "Claim reward" }).click();
+          }
+        },
+        seconds: 12,
+      },
+      line: { setup: tour, seconds: 3.5 },
+    },
+    scenes: [
+      { clip: "story", from: 0, seconds: 3, y: 330, zoom: [1, 1.04], lines: ["This CEO laughed", "at my factory"] },
+      { clip: "line", seconds: 3.5, lines: ["So I kept", "building"] },
+      { clip: "story", from: 3.6, seconds: 2.6, y: 330, zoom: [1.01, 1.04], lines: ["He started to", "notice"] },
+      { clip: "story", from: 6.7, seconds: 2.6, y: 330, zoom: [1.01, 1.04], lines: ["Then he got", "worried"] },
+      { clip: "story", from: 10.3, seconds: 2.6, y: 330, zoom: [1.01, 1.04], lines: ["Now he sends", "spies"] },
+      { seconds: 3, lines: ["Can you beat", "Kaiser? Free"] },
+    ],
+  },
 };
 
 async function record(page, dir, seconds) {
@@ -478,10 +600,10 @@ async function video(key) {
   const size = { viewport: { width: 432, height: 768 }, deviceScaleFactor: 2.5 };
   if (!process.env.COMPOSE_ONLY) {
     for (const [name, clip] of Object.entries(clips)) {
-      const { ctx, page } = await open("en", clip.away ?? 0, size, running, clip.save);
+      const { ctx, page } = await open("en", clip.away ?? 0, size, running, clip.save, clip);
       await clip.setup(page);
       if (clip.still) await page.screenshot({ path: join(dir, name + ".png") });
-      else await record(page, join(dir, name), clip.seconds);
+      else await Promise.all([record(page, join(dir, name), clip.seconds), clip.act?.(page)]);
       await ctx.close();
     }
   }
@@ -580,7 +702,9 @@ async function video(key) {
       const zoomed = (img, zoom) => {
         const w = 1080 * zoom;
         const h = (img.height / img.width) * w;
-        g.drawImage(img, (1080 - w) / 2, (1920 - h) / 2, w, h);
+        // the focus point stays where it is on screen as the picture grows, and no edge comes in
+        const [fx, fy] = scene.focus ?? [0.5, 0.5];
+        g.drawImage(img, (1080 - w) * fx, (1920 - h) * fy, w, h);
       };
       if (!scene.clip) {
         const bg = g.createRadialGradient(540, 700, 60, 540, 700, 1300);
