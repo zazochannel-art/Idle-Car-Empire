@@ -16,11 +16,15 @@ const WORK = join(ROOT, "e2e-results", "story");
 const CLIPS = join(ROOT, "e2e-results", "store-screens", "video");
 const VOICE = process.env.VOICE || "Microsoft Pavel";
 
-/** `say` is what the voice reads and the caption shows; `voice` replaces it where the voice would
+/** `big` is a headline shown instead of the caption, `full` fills the screen with the clip.
+ *  `say` is what the voice reads and the caption shows; `voice` replaces it where the voice would
  *  mispronounce. `clip` is filmed gameplay shown on a phone, from `from` seconds. */
 const SCENES = [
-  { art: "showroom", say: "А ты знал, что новая машина стоит как квартира?" },
-  { art: "dream", say: "А тебе очень хочется такую, чтобы все друзья обзавидовались." },
+  // the hook: the crash, then what came out of it, both with a headline that reads with the sound off
+  { art: "crash", big: ["ИЗ ЭТОГО", "ХЛАМА…"], say: "Из этого хлама", sfx: "boom", min: 1.4 },
+  { clip: "growth/now", full: true, big: ["…ВЫРОС", "АВТОЗАВОД?!"], say: "вырос целый автозавод?!", sfx: "boom", min: 1.8 },
+  { art: "showroom", say: "Всё началось с того, что новая машина стоит как квартира." },
+  { art: "dream", say: "А тебе хочется такую, чтобы все обзавидовались." },
   { art: "dealer", say: "Ты идёшь в автосалон," },
   { art: "price", say: "смотришь на ценник," },
   { art: "wallet", say: "потом в свой кошелёк," },

@@ -451,7 +451,9 @@
       hero(x - 90, 990, 0.66, t * 3, { mood: "happy", arms: "up", legs: false });
       junker(x, 1140, 0.9, t * 9, t);
     },
-    crash(t) {
+    crash(t, k, scene) {
+      // as the hook it opens already exploding, and the headline takes the place of "БАХ!"
+      if (scene.big) t += 0.25;
       const shake = Math.max(0, 0.5 - t) * 60;
       g.translate(Math.sin(t * 90) * shake, Math.cos(t * 70) * shake);
       sky("#ffb04a", "#ff6a3d");
@@ -475,7 +477,7 @@
         disc(0, 0, 66, "#d9dde6");
         disc(0, 0, 16, INK);
       });
-      text("БАХ!", 540, 330, 190 * pop(t, 0.05), "#fff", { width: 30 });
+      if (!scene.big) text("БАХ!", 540, 330, 190 * pop(t, 0.05), "#fff", { width: 30 });
       hero(540, 1330, 0.95, t * 0.3, { mood: "shock", soot: true, arms: "up" });
     },
     idea(t) {
@@ -631,6 +633,19 @@
     g.restore();
   };
 
+  /** The hook's headline: large, high on the screen, slamming in. */
+  const headline = (rows, t) => {
+    const s = 1 + 0.15 * Math.max(0, 1 - t / 0.25);
+    g.save();
+    g.translate(540, 330);
+    g.scale(s, s);
+    g.rotate(-0.03);
+    g.font = '900 112px "Arial Black", "Segoe UI Black", sans-serif';
+    const px = Math.min(112, Math.floor((112 * 900) / Math.max(...rows.map((r) => g.measureText(r).width))));
+    rows.forEach((row, i) => text(row, 0, i * px * 1.2, px, i ? "#ffd93d" : "#fff", { width: 30 }));
+    g.restore();
+  };
+
   // ---- sounds, scheduled on an offline context
   const tone = (a, dest, at, { type = "sine", from, to = from, dur, gain }) => {
     const o = a.createOscillator();
@@ -659,6 +674,10 @@
     src.start(at);
   };
   const SFX = {
+    boom: (a, d, t) => {
+      tone(a, d, t, { from: 160, to: 35, dur: 0.55, gain: 0.8 });
+      noise(a, d, t, 0.4, 0.5);
+    },
     coins: (a, d, t) => [0.55, 0.75, 0.95].forEach((s) => tone(a, d, t + s, { type: "triangle", from: 1900, to: 2500, dur: 0.18, gain: 0.25 })),
     pops: (a, d, t) => [0, 0.9, 1.8].forEach((s) => tone(a, d, t + s, { from: 300, to: 900, dur: 0.12, gain: 0.4 })),
     crash: (a, d, t) => {
@@ -719,6 +738,13 @@
       const local = t - scene.start;
       const k = Math.min(1, local / scene.seconds);
       g.save();
+      // the hook hits: each of its shots starts close up and snaps out
+      if (scene.big) {
+        const punch = 1 + 0.35 * Math.max(0, 1 - local / 0.35) ** 3;
+        g.translate(540, 960);
+        g.scale(punch, punch);
+        g.translate(-540, -960);
+      }
       if (scene.clip) {
         const clip = clips[scene.clip];
         const time = (scene.from ?? 0) + local;
@@ -728,9 +754,14 @@
           key = scene.clip + i;
           shown = await createImageBitmap(await (await fetch(`clips/${scene.clip}/${i}.jpg`)).blob());
         }
-        sky("#22304a", "#10182c");
-        rays(540, 700, t, "rgba(255,255,255,.05)");
-        phone(shown, local);
+        if (scene.full) {
+          const grow = 1.04 + 0.1 * k;
+          g.drawImage(shown, 540 - 540 * grow, 960 - 960 * grow, W * grow, H * grow);
+        } else {
+          sky("#22304a", "#10182c");
+          rays(540, 700, t, "rgba(255,255,255,.05)");
+          phone(shown, local);
+        }
       } else {
         // a slow push in
         g.translate(540, 860);
@@ -745,7 +776,8 @@
       shade.addColorStop(1, "rgba(0,0,0,.6)");
       g.fillStyle = shade;
       g.fillRect(0, 1330, W, H - 1330);
-      caption(scene.say, local);
+      if (scene.big) headline(scene.big, local);
+      else caption(scene.say, local);
       // a quick flash between scenes
       if (scene.start > 0 && local < 0.12) {
         g.fillStyle = `rgba(255,255,255,${0.6 * (1 - local / 0.12)})`;

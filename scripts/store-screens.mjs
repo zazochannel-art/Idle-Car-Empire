@@ -687,6 +687,16 @@ async function video(key) {
       const d = song.getChannelData(c);
       for (let i = 0; i < d.length; i++) d[i] *= (0.7 / peak) * Math.min(1, Math.max(0, (total - i / rate) / 1.2));
     }
+    // a hit on the first frame, to stop the thumb that is scrolling
+    for (let c = 0; c < 2; c++) {
+      const d = song.getChannelData(c);
+      for (let i = 0; i < rate * 0.6; i++) {
+        const s = i / rate;
+        const thump = Math.sin(2 * Math.PI * (150 - 100 * s) * s) * Math.exp(-6 * s);
+        const snap = (Math.random() * 2 - 1) * Math.exp(-18 * s);
+        d[i] = Math.max(-1, Math.min(1, d[i] + 0.65 * thump + 0.3 * snap));
+      }
+    }
     const sound = new AudioContext({ sampleRate: rate });
     const track = sound.createMediaStreamDestination();
     const player = sound.createBufferSource();
@@ -699,7 +709,7 @@ async function video(key) {
     const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: bitrate, audioBitsPerSecond: 160_000 });
     const parts = [];
     recorder.ondataavailable = (e) => parts.push(e.data);
-    const title = (lines, y, k) => {
+    const title = (lines, y, k, slam = 0) => {
       g.save();
       g.textAlign = "center";
       let px = 124;
@@ -709,7 +719,7 @@ async function video(key) {
         px -= 4;
         font();
       }
-      const pop = 0.85 + 0.15 * Math.min(1, k * 5);
+      const pop = (0.85 + 0.15 * Math.min(1, k * 5)) * (1 + 0.28 * slam);
       g.translate(540, y);
       g.scale(pop, pop);
       lines.forEach((line, i) => {
@@ -736,8 +746,10 @@ async function video(key) {
       }
       const local = t - start;
       const k = local / scene.seconds;
+      // the first scene starts close up and snaps out
+      const punch = start === 0 ? Math.max(0, 1 - local / 0.45) ** 3 : 0;
       const zoomed = (img, zoom) => {
-        const w = 1080 * zoom;
+        const w = 1080 * zoom * (1 + 0.35 * punch);
         const h = (img.height / img.width) * w;
         // the focus point stays where it is on screen as the picture grows, and no edge comes in
         const [fx, fy] = scene.focus ?? [0.5, 0.5];
@@ -769,7 +781,7 @@ async function video(key) {
         }
         zoomed(shown, a + (b - a) * k);
       }
-      title(scene.lines, scene.y ?? 1240, k);
+      title(scene.lines, scene.y ?? 1240, k, punch);
     };
     await draw(0);
     recorder.start(1000);
