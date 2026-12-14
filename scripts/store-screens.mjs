@@ -561,6 +561,42 @@ const VIDEOS = {
       { seconds: 3, lines: ["Can you beat", "Kaiser? Free"] },
     ],
   },
+  research: {
+    bar: 56,
+    clips: {
+      lab: {
+        save: "early.json",
+        state: (s) => Object.assign(s, { rp: 420 }),
+        setup: panel(TILE.research),
+        act: async (page) => {
+          await page.waitForTimeout(3800);
+          // Smart Conveyors, the one on screen that the lab can pay for
+          await page.getByRole("button", { name: "150 RP" }).first().click();
+          await page.waitForTimeout(2500);
+        },
+        seconds: 8,
+      },
+      tree: {
+        setup: panel(TILE.research),
+        act: async (page) => {
+          await page.waitForTimeout(1200);
+          await page.evaluate(() => {
+            const box = [...document.querySelectorAll("*")].find((e) => e.scrollHeight > e.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.innerText.includes("Research Lab"));
+            box?.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+          });
+        },
+        seconds: 5,
+      },
+      line: { setup: tour, seconds: 3.5 },
+    },
+    scenes: [
+      { clip: "lab", from: 0, seconds: 3.5, y: 1700, lines: ["Every car I build", "earns research"] },
+      { clip: "lab", from: 3.8, seconds: 4, y: 1700, lines: ["Smart Conveyors:", "+40% delivery rate"] },
+      { clip: "tree", from: 0.5, seconds: 4, y: 330, lines: ["From engines", "to electric cars"] },
+      { clip: "line", seconds: 3.5, lines: ["And my factory", "gets faster"] },
+      { seconds: 3, lines: ["Research yours", "free on Google Play"] },
+    ],
+  },
 };
 
 async function record(page, dir, seconds) {
@@ -600,7 +636,8 @@ async function video(key) {
   const size = { viewport: { width: 432, height: 768 }, deviceScaleFactor: 2.5 };
   if (!process.env.COMPOSE_ONLY) {
     for (const [name, clip] of Object.entries(clips)) {
-      const { ctx, page } = await open("en", clip.away ?? 0, size, running, clip.save, clip);
+      // a clip's `state` changes the company before the game loads it
+      const { ctx, page } = await open("en", clip.away ?? 0, size, (s) => (clip.state ? clip.state(running(s)) : running(s)), clip.save, clip);
       await clip.setup(page);
       if (clip.still) await page.screenshot({ path: join(dir, name + ".png") });
       else await Promise.all([record(page, join(dir, name), clip.seconds), clip.act?.(page)]);
