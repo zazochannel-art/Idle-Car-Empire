@@ -1,14 +1,14 @@
 // A narrated cartoon story for TikTok and Shorts: "you" want a car, fail to get one, and end up making
 // the game. The pictures are drawn here on a canvas, the game appears as frames that
-// scripts/store-screens.mjs filmed (run its "video winter tour race offline" first), the voice is a
-// Windows voice and the music is the game's own.
+// scripts/store-screens.mjs filmed (run its "video winter tour growth race offline" first), the voice is
+// the Supertonic model (see TTS below) and the music is the game's own.
 //   node scripts/story-video.mjs            writes e2e-results/story/idle-car-empire-story-ru.mp4
 //   STORY_LANG=en node scripts/story-video.mjs      the English one, -en.mp4
 //   STILLS=1 node scripts/story-video.mjs   only e2e-results/story/stills-ru.png, one picture per scene
-// CHROMIUM_PATH: a Chrome or Edge on this machine. Windows only (the voice).
-import { execFileSync } from "node:child_process";
+// CHROMIUM_PATH: a Chrome or Edge on this machine.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
+import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
 
@@ -17,7 +17,12 @@ const WORK = join(ROOT, "e2e-results", "story");
 const CLIPS = join(ROOT, "e2e-results", "store-screens", "video");
 // (not LANG: the shell already sets that)
 const STORY_LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
-const VOICE = process.env.VOICE || (STORY_LANG === "en" ? "Microsoft Mark" : "Microsoft Pavel");
+/** M1 to M5 and F1 to F5 are the model's voices. */
+const VOICE = process.env.VOICE || "M1";
+/** Supertonic 3 (huggingface.co/Supertone/supertonic-3, OpenRAIL-M: say that the voice is AI) in
+ *  model/, and in runtime/ its nodejs/helper.js (github.com/supertone-inc/supertonic) next to
+ *  onnxruntime-node. Not committed. */
+const TTS = join(ROOT, "e2e-results", "tts");
 
 /** The words drawn inside the pictures. */
 const WORDS = {
@@ -55,31 +60,15 @@ const SCENES = [
   { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
 ].map((s) => (STORY_LANG === "en" ? { ...s, say: s.en, voice: undefined, big: s.bigEn } : s));
 
-/** Each line as a WAV file, read by a Windows voice. */
-function speak() {
-  writeFileSync(join(WORK, "lines.json"), JSON.stringify(SCENES.map((s) => s.voice ?? s.say)));
-  writeFileSync(join(WORK, "speak.ps1"), `
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-[Windows.Media.SpeechSynthesis.SpeechSynthesizer,Windows.Media.SpeechSynthesis,ContentType=WindowsRuntime] | Out-Null
-$asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' } | Select-Object -First 1
-$voice = [Windows.Media.SpeechSynthesis.SpeechSynthesizer]::AllVoices | Where-Object DisplayName -eq '${VOICE}'
-if (-not $voice) { throw "no voice ${VOICE}" }
-$synth = New-Object Windows.Media.SpeechSynthesis.SpeechSynthesizer
-$synth.Voice = $voice
-$synth.Options.SpeakingRate = 1.28
-$lines = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'lines.json') | ConvertFrom-Json
-$i = 0
-foreach ($line in $lines) {
-  $task = $asTask.MakeGenericMethod([Windows.Media.SpeechSynthesis.SpeechSynthesisStream]).Invoke($null, @($synth.SynthesizeTextToStreamAsync($line)))
-  $task.Wait()
-  $reader = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($task.Result)
-  $file = [System.IO.File]::Create((Join-Path $PSScriptRoot "$i.wav"))
-  $reader.CopyTo($file)
-  $file.Close()
-  $i++
-}
-`);
-  execFileSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(WORK, "speak.ps1")], { stdio: "inherit" });
+/** Each line as a WAV file, read by the Supertonic voice model. */
+async function speak() {
+  const st = await import(pathToFileURL(join(TTS, "runtime", "helper.js")).href);
+  const tts = await st.loadTextToSpeech(join(TTS, "model", "onnx"));
+  const style = st.loadVoiceStyle([join(TTS, "model", "voice_styles", VOICE + ".json")]);
+  for (const [i, scene] of SCENES.entries()) {
+    const { wav, duration } = await tts.call(scene.voice ?? scene.say, STORY_LANG, style, 16, 1.18);
+    st.writeWavFile(join(WORK, i + ".wav"), wav.slice(0, Math.floor(tts.sampleRate * duration[0])), tts.sampleRate);
+  }
 }
 
 const music = await build({
@@ -92,7 +81,7 @@ const music = await build({
 });
 
 mkdirSync(WORK, { recursive: true });
-speak();
+await speak();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required"] });
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
