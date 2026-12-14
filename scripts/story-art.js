@@ -5,6 +5,7 @@
   const W = 1080;
   const H = 1920;
   let g;
+  let words; // the words inside the pictures, in the video's language
 
   // ---- drawing helpers
   const outline = (fill, width = 9) => {
@@ -318,7 +319,7 @@
       sky("#ffcf8a", "#ffe9c9");
       box(120, 330, 840, 870, 20, "#4f6d8f");
       box(160, 380, 760, 150, 24, "#22304a");
-      text("АВТОСАЛОН", 540, 457, 84, "#ffd93d");
+      text(words.dealer, 540, 457, 84, "#ffd93d");
       for (let i = 0; i < 8; i++) shape([[120 + i * 105, 560], [225 + i * 105, 560], [225 + i * 105, 640], [172 + i * 105, 680], [120 + i * 105, 640]], i % 2 ? "#fff" : "#e8333f", 7);
       box(180, 720, 450, 420, 12, "#bfe6ff");
       car(405, 1110, 0.5, "#31b36b");
@@ -362,9 +363,9 @@
       });
       at(560, 520, pop(t, 0.9), 0.12 + Math.sin(t * 3) * 0.05, () => {
         shape([[-190, -250], [190, -250], [190, 240], [140, 210], [95, 250], [45, 210], [0, 250], [-50, 210], [-95, 250], [-145, 210], [-190, 240]], "#fffdf2");
-        text("СТОЛОВАЯ", 0, -180, 46, INK);
-        ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"].forEach((s, i) => text(s, 0, -80 + i * 75, 34, "#4a4a58"));
-        text("ИТОГО: 8$", 0, 160, 48, "#e8333f");
+        text(words.canteen, 0, -180, 46, INK);
+        words.menu.forEach((s, i) => text(s, 0, -80 + i * 75, 34, "#4a4a58"));
+        text(words.total, 0, 160, 48, "#e8333f");
       });
       // a moth that had been living there
       const mx = 170 + Math.sin(t * 4) * 70;
@@ -392,7 +393,7 @@
       disc(810, 700, 120, "#2c2c38");
       disc(810, 700, 55, "#4f4036", 7);
       box(300, 180, 480, 110, 20, "#22304a");
-      text("ГАРАЖ ДЕДА", 540, 237, 56, "#ffd93d");
+      text(words.garage, 540, 237, words.garage.length > 12 ? 34 : 56, "#ffd93d");
       floor(1200, "#7d7f87");
       box(700, 1010, 290, 190, 20, "#e8333f");
       box(780, 960, 130, 60, 16, null, 9);
@@ -413,17 +414,17 @@
           box(-200, 170, 400, 100, 30, "#ffd93d");
           text(label, 0, 222, 44, INK);
         });
-      card(290, 420, 0, "ТАБУРЕТКА", () => {
+      card(290, 420, 0, words.stool, () => {
         line([[-90, -40], [-120, 130]], "#8a5a2b", 34);
         line([[90, -40], [120, 130]], "#8a5a2b", 34);
         line([[0, -40], [0, 140]], "#8a5a2b", 34);
         box(-140, -110, 280, 80, 24, "#b5763a");
       });
-      card(790, 720, 0.9, "КОЛЁСА", () => {
+      card(790, 720, 0.9, words.wheels, () => {
         wheel(-80, -30, 100, t * 3);
         wheel(95, 45, 80, -t * 3);
       });
-      card(330, 1060, 1.8, "МОТОР", () => {
+      card(330, 1060, 1.8, words.motor, () => {
         box(-140, -150, 280, 290, 30, "#e9eef5");
         line([[-140, -80], [140, -80]], INK, 7);
         disc(0, 30, 90, "#9fc7e8");
@@ -443,9 +444,9 @@
       // the measured two metres
       line([[200, 1320], [860, 1320]], "#fff", 12);
       for (const x of [200, 530, 860]) line([[x, 1295], [x, 1345]], "#fff", 12);
-      text("0 м", 200, 1378, 46, "#fff", { width: 12 });
-      text("1 м", 530, 1378, 46, "#fff", { width: 12 });
-      text("2 м", 860, 1378, 46, "#fff", { width: 12 });
+      text("0 " + words.metre, 200, 1378, 46, "#fff", { width: 12 });
+      text("1 " + words.metre, 530, 1378, 46, "#fff", { width: 12 });
+      text("2 " + words.metre, 860, 1378, 46, "#fff", { width: 12 });
       const x = 290 + Math.min(1, k * 1.15) * 480;
       for (let i = 0; i < 4; i++) disc(x - 330 - i * 75 - ((t * 200) % 75), 900 - i * 30, 30 + i * 14, "rgba(255,255,255,.85)", 6);
       hero(x - 90, 990, 0.66, t * 3, { mood: "happy", arms: "up", legs: false });
@@ -477,7 +478,7 @@
         disc(0, 0, 66, "#d9dde6");
         disc(0, 0, 16, INK);
       });
-      if (!scene.big) text("БАХ!", 540, 330, 190 * pop(t, 0.05), "#fff", { width: 30 });
+      if (!scene.big) text(words.bang, 540, 330, 190 * pop(t, 0.05), "#fff", { width: 30 });
       hero(540, 1330, 0.95, t * 0.3, { mood: "shock", soot: true, arms: "up" });
     },
     idea(t) {
@@ -610,7 +611,7 @@
       at(540, 1190, pop(t, 0.15) * (1 + Math.sin(t * 7) * 0.025), 0, () => {
         box(-360, -100, 720, 200, 100, "#31b36b", 12);
         shape([[-280, -50], [-190, 0], [-280, 50]], "#fff", 7);
-        text("СКАЧАТЬ", 55, 0, 76, "#fff", { width: 12 });
+        text(words.download, 55, 0, words.download.length > 7 ? 66 : 76, "#fff", { width: 12 });
       });
     },
   };
@@ -695,7 +696,8 @@
       reader.readAsDataURL(blob);
     });
 
-  window.makeStory = async (scenes, { stills, bitrate }) => {
+  window.makeStory = async (scenes, { words: inPictures, stills, bitrate }) => {
+    words = inPictures;
     const canvas = document.querySelector("canvas");
     g = canvas.getContext("2d");
     const logo = await createImageBitmap(await (await fetch("logo.webp")).blob());
