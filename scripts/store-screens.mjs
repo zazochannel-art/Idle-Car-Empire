@@ -5,12 +5,17 @@
 //   npx tsx scripts/goal-bot.ts 8 full e2e-results/store-screens/save.json
 //   node scripts/store-screens.mjs [en ro ru es pt de]     (CHROMIUM_PATH: a Chrome or Edge on this machine)
 //   node scripts/store-screens.mjs feature                 the 1024×500 feature graphic
-//   node scripts/store-screens.mjs video                   a vertical MP4 for TikTok and Shorts (no sound),
-//                                                          in e2e-results/store-screens/video/
+//   node scripts/store-screens.mjs video [name ...]        vertical MP4s for TikTok and Shorts with the game's
+//                                                          own music, in e2e-results/store-screens/video/
+//                                                          (names: the keys of VIDEOS, all without a name;
+//                                                          "growth" also needs a second, early save:
+//                                                          npx tsx scripts/goal-bot.ts 0.25 quiet e2e-results/store-screens/early.json)
+// VIDEO_BPS=3800000 keeps a video under 10 MB, for upload tools with that limit.
 // ONLY=map,racing redoes some captures; CAPTURE_ONLY / COMPOSE_ONLY=1 run half the work.
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
+import { build } from "esbuild";
 import { chromium } from "playwright-core";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -35,7 +40,7 @@ const LOCALES = { en: ["en-US", "en-US"], ro: ["ro", "ro-RO"], ru: ["ru-RU", "ru
 const PLAY_NOW = { en: "Play now", ro: "Joacă acum", ru: "Играть сейчас", es: "Jugar ahora", pt: "Jogar agora", de: "Jetzt spielen" };
 const FLOOR = { en: "Factory floor", ro: "Interiorul fabricii", ru: "Цех завода", es: "Planta de fábrica", pt: "Chão de fábrica", de: "Werkshalle" };
 /** The Empire menu's tiles, by place. */
-const TILE = { economy: 2, racing: 3, leaderboard: 5, alliance: 6, models: 7, research: 8 };
+const TILE = { story: 1, economy: 2, racing: 3, leaderboard: 5, alliance: 6, models: 7, research: 8 };
 
 // ---- the build, served as the app's web view would load it
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".glb": "model/gltf-binary", ".txt": "text/plain", ".mp3": "audio/mpeg" };
@@ -55,15 +60,18 @@ const BASE = `http://127.0.0.1:${server.address().port}/`;
 
 // ---- the company in the pictures
 const base = JSON.parse(readFileSync(join(WORK, "save.json"), "utf8")).state;
-function company(lang, awayHours) {
-  const s = structuredClone(base);
+function company(lang, awayHours, save, now) {
+  const s = structuredClone(save ? JSON.parse(readFileSync(join(WORK, save), "utf8")).state : base);
+  const cash = s.cash;
   Object.assign(s.settings, { lang, sound: false, music: false, autoRecall: "pay" });
   s.brand.name = "Apex Motors";
   s.cash = 48_600_000;
-  s.login = { day: "2027-06-15", streak: 3, claimed: true };
-  s.createdAt = NOW - 12 * 86400e3;
-  s.runStartedAt = NOW - 2 * 86400e3;
-  s.lastActiveAt = NOW - awayHours * 3600e3;
+  s.login = { day: new Date(now).toLocaleDateString("sv"), streak: 3, claimed: true };
+  s.createdAt = now - 12 * 86400e3;
+  s.runStartedAt = now - 2 * 86400e3;
+  s.lastActiveAt = now - awayHours * 3600e3;
+  // a second save is shown as it is: its own money, not the late game's
+  if (save) s.cash = cash;
   return s;
 }
 
@@ -101,9 +109,11 @@ function fakeSupabase(state) {
 }
 
 // ---- the player
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu", "--autoplay-policy=no-user-gesture-required"] });
 
-async function open(lang, awayHours, size = { viewport: { width: 390, height: 609 }, deviceScaleFactor: 2.4 }) {
+async function open(lang, awayHours, size = { viewport: { width: 390, height: 609 }, deviceScaleFactor: 2.4 }, tweak = (s) => s, save, { date, time } = {}) {
+  // another date brings the season's looks (December: snow); keep it before NOW, so the sign-in is still good
+  const now = date ? new Date(date).getTime() : NOW;
   // 390×609 at 2.4 is the 936×1462 the picture's frame takes
   const ctx = await browser.newContext({ ...size, isMobile: true, hasTouch: true, locale: LOCALES[lang][1] });
   await ctx.addInitScript((now) => {
@@ -118,8 +128,10 @@ async function open(lang, awayHours, size = { viewport: { width: 390, height: 60
         return Real.now() + off;
       }
     };
-  }, NOW);
-  await ctx.route(`${SUPABASE}/**`, fakeSupabase(company(lang, awayHours)));
+  }, now);
+  // the map's lights: "evening" or "night" instead of the clock's noon
+  if (time) await ctx.addInitScript((t) => localStorage.setItem("idle-car-empire:time", t), time);
+  await ctx.route(`${SUPABASE}/**`, fakeSupabase(tweak(company(lang, awayHours, save, now))));
   const page = await ctx.newPage();
   page.setDefaultTimeout(30_000);
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
@@ -312,14 +324,280 @@ async function feature() {
   await ctx.close();
 }
 
-// ---- the short vertical video (TikTok, Shorts): the game moving, a line over each scene
-const SCENES = [
-  { name: "factory", seconds: 4, lines: ["I built my own", "car factory"] },
-  { name: "map", seconds: 4, lines: ["Trucks feed", "every plant"] },
-  { name: "race", seconds: 4.5, lines: ["Then I race", "my own cars"] },
-  { name: "offline", seconds: 3.5, lines: ["It even earns", "while you sleep"] },
-  { name: "end", seconds: 3, lines: [] },
-];
+// ---- the short vertical videos (TikTok, Shorts): the game moving, a line over each scene
+
+/** For the videos: room in every plant's store, so the lines run while they are filmed. */
+function running(s) {
+  for (const b of Object.values(s.city.buildings ?? {})) if (b.plant) Object.assign(b.plant, { out: b.type === "assemblyPlant" ? 4 : 0, status: "ok", wear: 0 });
+  return s;
+}
+const hide = (page, ...names) =>
+  page.evaluate((names) => {
+    for (const b of document.querySelectorAll("button")) {
+      const label = (b.innerText || b.getAttribute("aria-label") || "").trim().toLowerCase();
+      // an empty name stands for the round close button, which has an icon and no words
+      if (names.some((n) => (n ? label.includes(n) : !b.innerText.trim()))) b.style.visibility = "hidden";
+    }
+  }, names);
+const floor = async (page) => {
+  await popups(page);
+  await menu(page, TILE.economy);
+  await page.locator("button", { hasText: "🏭" }).last().click();
+  await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: FLOOR.en }).click();
+  await page.waitForTimeout(8000);
+};
+const tour = async (page) => {
+  await floor(page);
+  await page.getByRole("button", { name: "Tour" }).click();
+  await page.waitForTimeout(600);
+  await hide(page, "stop tour", "exit factory");
+};
+const race = (camera) => async (page) => {
+  await popups(page);
+  await menu(page, TILE.racing);
+  await page.locator("button", { hasText: "👁" }).first().click();
+  await page.waitForTimeout(3000);
+  await page.getByRole("button", { name: camera }).click();
+  await page.waitForTimeout(2500);
+  await hide(page, "isometric", "follow", "overhead", "");
+};
+const map = async (page) => {
+  await popups(page);
+  await page.waitForTimeout(6000);
+};
+const flow = async (page) => {
+  await map(page);
+  await page.getByText("Delivery flow", { exact: false }).first().click();
+  await page.waitForTimeout(2500);
+};
+const panel = (tile, tab) => async (page) => {
+  await popups(page);
+  await menu(page, tile);
+  await page.addStyleTag({ content: `[class*="72dvh"]{max-height:94dvh!important;height:94dvh!important}` });
+  if (tab !== undefined) await page.locator(".grid-cols-4").first().locator("button").nth(tab).click();
+  await page.waitForTimeout(1500);
+};
+
+/** The map alone, a little closer: no panels, buttons or labels. */
+const scenery = async (page) => {
+  await map(page);
+  await page.mouse.move(216, 384);
+  await page.mouse.wheel(0, -520);
+  await page.waitForTimeout(2500);
+  await page.addStyleTag({ content: "body *{visibility:hidden!important} canvas{visibility:visible!important} canvas ~ canvas{visibility:hidden!important}" });
+  // the minimap is a canvas too
+  await page.evaluate(() => {
+    for (const c of document.querySelectorAll("canvas")) if (c.clientWidth < innerWidth / 2) c.style.setProperty("visibility", "hidden", "important");
+  });
+  await page.waitForTimeout(1500);
+};
+/** Kaiser's card alone, in the middle of the screen and in big letters. */
+const rivalCard = async (page) => {
+  await panel(TILE.story)(page);
+  await page.getByText("Otto Kaiser", { exact: false }).first().evaluate((el) => {
+    const card = el.closest(".rounded-xl:not(.bg-white)");
+    card.id = "rival";
+    // out of the sheet, which is moved by a transform and would hold a fixed card inside it
+    for (let p = card.parentElement; p; p = p.parentElement) p.style.setProperty("transform", "none", "important");
+  });
+  await page.addStyleTag({ content: `#rival{position:fixed!important;left:10px;right:10px;top:230px;z-index:2147483647;box-shadow:0 0 0 200vmax #141b30!important}
+  #rival .bg-white{font-size:25px!important;padding:14px!important}
+  #rival [class*="text-[11px]"]{font-size:15px!important}
+  #rival .size-14{width:76px;height:76px;font-size:44px}
+  #rival button{height:56px;font-size:22px}` });
+  await page.waitForTimeout(1000);
+};
+/** A slow drag while filming, so the city glides past. */
+const glide = async (page) => {
+  await page.mouse.move(300, 440);
+  await page.mouse.down();
+  for (let i = 1; i <= 90; i++) {
+    await page.mouse.move(300 - i * 1.6, 440 - i * 0.5);
+    await page.waitForTimeout(45);
+  }
+  await page.mouse.up();
+};
+const WINTER_DAY = "2026-12-15T12:00:00";
+const WINTER_NIGHT = "2026-12-15T22:00:00";
+
+/**
+ * A video: its clips (recorded from the game, or one still picture) and its scenes, in order. A
+ * scene shows a clip from `from` seconds on, with a slow zoom (held on `focus`, a point of the
+ * picture in halves, thirds…) and two lines at height `y`; a clip's `act` plays while it is filmed;
+ * the last one is the end card. `bar` is where the game's music starts.
+ */
+const VIDEOS = {
+  short: {
+    bar: 12,
+    clips: {
+      factory: { setup: floor, seconds: 4 },
+      map: { setup: map, seconds: 4 },
+      race: { setup: async (page) => { await popups(page); await menu(page, TILE.racing); await page.locator("button", { hasText: "👁" }).first().click(); await page.waitForTimeout(7000); }, seconds: 4.5 },
+      offline: { away: 8, still: true, setup: async (page) => { await dialog(page).waitFor(); await page.addStyleTag({ content: `[role="dialog"]{zoom:.74;max-height:126dvh!important}` }); await page.waitForTimeout(1500); } },
+    },
+    scenes: [
+      { clip: "factory", seconds: 4, lines: ["I built my own", "car factory"] },
+      { clip: "map", seconds: 4, zoom: [1, 1.12], lines: ["Trucks feed", "every plant"] },
+      { clip: "race", seconds: 4.5, lines: ["Then I race", "my own cars"] },
+      { clip: "offline", seconds: 3.5, zoom: [1, 1.06], y: 150, lines: ["It even earns", "while you sleep"] },
+      { seconds: 3, lines: ["Free on", "Google Play"] },
+    ],
+  },
+  tour: {
+    bar: 16,
+    clips: { tour: { setup: tour, seconds: 13.5 } },
+    scenes: [
+      { clip: "tour", from: 0, seconds: 3.5, lines: ["POV: this car", "factory is yours"] },
+      { clip: "tour", from: 3.5, seconds: 3.5, lines: ["Engines, wheels,", "paint and glass"] },
+      { clip: "tour", from: 7, seconds: 3.5, lines: ["Every car rolls", "off this line"] },
+      { clip: "tour", from: 10.5, seconds: 3, lines: ["Then trucks take", "them to dealers"] },
+      { seconds: 3, lines: ["Build yours free", "on Google Play"] },
+    ],
+  },
+  race: {
+    bar: 24,
+    clips: {
+      follow: { setup: race("Follow"), seconds: 8 },
+      over: { setup: race("Overhead"), seconds: 4 },
+      models: { setup: panel(TILE.models, 1), still: true },
+    },
+    scenes: [
+      { clip: "follow", from: 0, seconds: 4, y: 1380, lines: ["I built this car", "in my own factory"] },
+      { clip: "follow", from: 4, seconds: 4, y: 1380, zoom: [1.06, 1.14], lines: ["Now it has to", "win the race"] },
+      { clip: "over", seconds: 4, y: 1380, lines: ["Can you take", "first place?"] },
+      { clip: "models", seconds: 3, zoom: [1, 1.05], y: 1500, lines: ["24 car models", "to unlock"] },
+      { seconds: 3, lines: ["Race yours free", "on Google Play"] },
+    ],
+  },
+  growth: {
+    bar: 20,
+    clips: {
+      start: { save: "early.json", setup: map, seconds: 3.5 },
+      now: { setup: flow, seconds: 4 },
+      line: { setup: tour, seconds: 4 },
+      money: { setup: panel(TILE.economy), still: true },
+    },
+    scenes: [
+      { clip: "start", seconds: 3.5, zoom: [1, 1.08], lines: ["I started with", "1.5 cars a minute"] },
+      { clip: "now", seconds: 4, zoom: [1, 1.1], lines: ["Now my city makes", "236 a minute"] },
+      { clip: "line", seconds: 4, lines: ["Robots, trucks,", "one huge factory"] },
+      { clip: "money", seconds: 3.5, zoom: [1, 1.06], y: 1500, lines: ["$1.5M profit", "every minute"] },
+      { seconds: 3.5, lines: ["How big can yours", "get? Free to play"] },
+    ],
+  },
+  winter: {
+    bar: 32,
+    clips: {
+      summer: { setup: scenery, act: glide, seconds: 4 },
+      snow: { date: WINTER_DAY, setup: scenery, act: glide, seconds: 4 },
+      night: { date: WINTER_NIGHT, setup: scenery, act: glide, seconds: 4.5 },
+    },
+    scenes: [
+      { clip: "summer", seconds: 3.5, y: 300, lines: ["This is my", "car city"] },
+      { clip: "snow", seconds: 4, y: 300, lines: ["Then December", "came"] },
+      { clip: "night", seconds: 4.5, y: 300, zoom: [1, 1.12], lines: ["And at night", "it lights up"] },
+      { seconds: 3, lines: ["Build yours free", "on Google Play"] },
+    ],
+  },
+  offline: {
+    bar: 40,
+    clips: {
+      back: {
+        away: 8,
+        setup: async (page) => {
+          await dialog(page).waitFor();
+          await page.waitForTimeout(500);
+        },
+        act: async (page) => {
+          await page.waitForTimeout(3500);
+          // down to the profit and the button, as a player would
+          await dialog(page).evaluate((d) => {
+            const box = [d, ...d.querySelectorAll("*")].find((e) => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+            box?.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+          });
+          await page.waitForTimeout(3500);
+          await dialog(page).getByRole("button", { name: /collect/i }).first().click();
+          await page.waitForTimeout(2000);
+          await page.getByRole("button", { name: /^\s*upgrade/i }).filter({ visible: true }).last().click();
+          await page.waitForTimeout(1500);
+          for (let i = 0; i < 7; i++) {
+            await page.getByRole("button", { name: /upgrade\s*\$/i }).filter({ visible: true }).first().click();
+            await page.waitForTimeout(600);
+          }
+        },
+        seconds: 15,
+      },
+    },
+    scenes: [
+      { clip: "back", from: 0, seconds: 3.5, y: 1500, lines: ["I closed the game", "for 8 hours"] },
+      { clip: "back", from: 3.5, seconds: 3, y: 1200, lines: ["My factory never", "stopped"] },
+      { clip: "back", from: 6.5, seconds: 3, y: 1240, lines: ["One tap and it's", "all mine"] },
+      { clip: "back", from: 9.5, seconds: 5, y: 330, lines: ["Then I upgraded", "everything"] },
+      { seconds: 3, lines: ["Earn while you", "sleep. Free"] },
+    ],
+  },
+  rival: {
+    bar: 48,
+    clips: {
+      story: {
+        setup: rivalCard,
+        act: async (page) => {
+          for (let i = 0; i < 3; i++) {
+            await page.waitForTimeout(3000);
+            await page.getByRole("button", { name: "Claim reward" }).click();
+          }
+        },
+        seconds: 12,
+      },
+      line: { setup: tour, seconds: 3.5 },
+    },
+    scenes: [
+      { clip: "story", from: 0, seconds: 3, y: 330, zoom: [1, 1.04], lines: ["This CEO laughed", "at my factory"] },
+      { clip: "line", seconds: 3.5, lines: ["So I kept", "building"] },
+      { clip: "story", from: 3.6, seconds: 2.6, y: 330, zoom: [1.01, 1.04], lines: ["He started to", "notice"] },
+      { clip: "story", from: 6.7, seconds: 2.6, y: 330, zoom: [1.01, 1.04], lines: ["Then he got", "worried"] },
+      { clip: "story", from: 10.3, seconds: 2.6, y: 330, zoom: [1.01, 1.04], lines: ["Now he sends", "spies"] },
+      { seconds: 3, lines: ["Can you beat", "Kaiser? Free"] },
+    ],
+  },
+  research: {
+    bar: 56,
+    clips: {
+      lab: {
+        save: "early.json",
+        state: (s) => Object.assign(s, { rp: 420 }),
+        setup: panel(TILE.research),
+        act: async (page) => {
+          await page.waitForTimeout(3800);
+          // Smart Conveyors, the one on screen that the lab can pay for
+          await page.getByRole("button", { name: "150 RP" }).first().click();
+          await page.waitForTimeout(2500);
+        },
+        seconds: 8,
+      },
+      tree: {
+        setup: panel(TILE.research),
+        act: async (page) => {
+          await page.waitForTimeout(1200);
+          await page.evaluate(() => {
+            const box = [...document.querySelectorAll("*")].find((e) => e.scrollHeight > e.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(e).overflowY) && e.innerText.includes("Research Lab"));
+            box?.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+          });
+        },
+        seconds: 5,
+      },
+      line: { setup: tour, seconds: 3.5 },
+    },
+    scenes: [
+      { clip: "lab", from: 0, seconds: 3.5, y: 1700, lines: ["Every car I build", "earns research"] },
+      { clip: "lab", from: 3.8, seconds: 4, y: 1700, lines: ["Smart Conveyors:", "+40% delivery rate"] },
+      { clip: "tree", from: 0.5, seconds: 4, y: 330, lines: ["From engines", "to electric cars"] },
+      { clip: "line", seconds: 3.5, lines: ["And my factory", "gets faster"] },
+      { seconds: 3, lines: ["Research yours", "free on Google Play"] },
+    ],
+  },
+};
 
 async function record(page, dir, seconds) {
   const cdp = await page.context().newCDPSession(page);
@@ -338,33 +616,31 @@ async function record(page, dir, seconds) {
   console.log("video: " + frames.length + " frames");
 }
 
-async function video() {
-  const dir = join(WORK, "video");
+/** The game's own music (src/lib/music.ts), as a script the composing page can run. */
+async function musicScript() {
+  const out = await build({
+    stdin: { contents: `export * from "./src/lib/music"; export * from "./src/lib/music-score";`, resolveDir: ROOT, loader: "ts" },
+    bundle: true,
+    write: false,
+    format: "iife",
+    globalName: "Game",
+    tsconfig: join(ROOT, "tsconfig.json"),
+  });
+  return out.outputFiles[0].text;
+}
+
+async function video(key) {
+  const { clips, scenes, bar } = VIDEOS[key];
+  const dir = join(WORK, "video", key);
   mkdirSync(dir, { recursive: true });
   const size = { viewport: { width: 432, height: 768 }, deviceScaleFactor: 2.5 };
   if (!process.env.COMPOSE_ONLY) {
-    for (const scene of SCENES.filter((x) => x.name !== "end")) {
-      const { ctx, page } = await open("en", scene.name === "offline" ? 8 : 0, size);
-      if (scene.name === "offline") {
-        await dialog(page).waitFor();
-        await page.addStyleTag({ content: `[role="dialog"]{zoom:.74;max-height:126dvh!important}` });
-        await page.waitForTimeout(1500);
-        await page.screenshot({ path: join(dir, "offline.png") });
-      } else {
-        await popups(page);
-        if (scene.name === "factory") {
-          await menu(page, TILE.economy);
-          await page.locator("button", { hasText: "🏭" }).last().click();
-          await page.waitForTimeout(1500);
-          await page.getByRole("button", { name: FLOOR.en }).click();
-          await page.waitForTimeout(8000);
-        } else if (scene.name === "race") {
-          await menu(page, TILE.racing);
-          await page.locator("button", { hasText: "👁" }).first().click();
-          await page.waitForTimeout(7000);
-        } else await page.waitForTimeout(6000);
-        await record(page, join(dir, scene.name), scene.seconds);
-      }
+    for (const [name, clip] of Object.entries(clips)) {
+      // a clip's `state` changes the company before the game loads it
+      const { ctx, page } = await open("en", clip.away ?? 0, size, (s) => (clip.state ? clip.state(running(s)) : running(s)), clip.save, clip);
+      await clip.setup(page);
+      if (clip.still) await page.screenshot({ path: join(dir, name + ".png") });
+      else await Promise.all([record(page, join(dir, name), clip.seconds), clip.act?.(page)]);
       await ctx.close();
     }
   }
@@ -379,31 +655,71 @@ async function video() {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("page error: " + e.message));
   await page.goto("https://video.test/");
-  const base64 = await page.evaluate(async (scenes) => {
+  await page.addScriptTag({ content: await musicScript() });
+  const stills = Object.keys(clips).filter((n) => clips[n].still);
+  const moving = Object.keys(clips).filter((n) => !clips[n].still);
+  const base64 = await page.evaluate(async ({ scenes, stills, moving, bar, bitrate }) => {
     await Promise.all([900, 800].map((w) => document.fonts.load(w + " 100px \"Barlow Store\"")));
     const canvas = document.querySelector("canvas");
     const g = canvas.getContext("2d");
     const bitmap = async (url) => createImageBitmap(await (await fetch(url)).blob());
     const logo = await bitmap("logo.webp");
-    const still = await bitmap("offline.png");
+    const pictures = {};
+    for (const name of stills) pictures[name] = await bitmap(name + ".png");
     const clips = {};
-    for (const s of scenes) {
-      if (s.name === "offline" || s.name === "end") continue;
-      const times = await (await fetch(s.name + "/times.json")).json();
-      const blobs = await Promise.all(times.map(async (_, i) => (await fetch(s.name + "/" + i + ".jpg")).blob()));
-      clips[s.name] = { times, blobs };
+    for (const name of moving) {
+      const times = await (await fetch(name + "/times.json")).json();
+      const blobs = await Promise.all(times.map(async (_, i) => (await fetch(name + "/" + i + ".jpg")).blob()));
+      clips[name] = { times, blobs };
     }
-    const type = "video/mp4;codecs=avc1.640028";
+    const total = scenes.reduce((n, s) => n + s.seconds, 0);
+    // the game's music, rendered ahead, brought to a peak of -3 dB and faded out at the end
+    const rate = 48_000;
+    const offline = new OfflineAudioContext(2, Math.ceil(rate * (total + 0.5)), rate);
+    const { buildGraph, playBar, barNotes, BAR_SECONDS } = window.Game;
+    const graph = buildGraph(offline, offline.destination);
+    graph.out.gain.value = 1;
+    for (let i = 0; i * BAR_SECONDS < total; i++) playBar(offline, graph, barNotes(7, bar + i), i * BAR_SECONDS);
+    const song = await offline.startRendering();
+    let peak = 0;
+    for (let c = 0; c < 2; c++) for (const v of song.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
+    for (let c = 0; c < 2; c++) {
+      const d = song.getChannelData(c);
+      for (let i = 0; i < d.length; i++) d[i] *= (0.7 / peak) * Math.min(1, Math.max(0, (total - i / rate) / 1.2));
+    }
+    // a hit on the first frame, to stop the thumb that is scrolling
+    for (let c = 0; c < 2; c++) {
+      const d = song.getChannelData(c);
+      for (let i = 0; i < rate * 0.6; i++) {
+        const s = i / rate;
+        const thump = Math.sin(2 * Math.PI * (150 - 100 * s) * s) * Math.exp(-6 * s);
+        const snap = (Math.random() * 2 - 1) * Math.exp(-18 * s);
+        d[i] = Math.max(-1, Math.min(1, d[i] + 0.65 * thump + 0.3 * snap));
+      }
+    }
+    const sound = new AudioContext({ sampleRate: rate });
+    const track = sound.createMediaStreamDestination();
+    const player = sound.createBufferSource();
+    player.buffer = song;
+    player.connect(track);
+    const type = "video/mp4;codecs=avc1.640028,mp4a.40.2";
     if (!MediaRecorder.isTypeSupported(type)) throw new Error("no MP4 recording in this browser");
     const stream = canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 9_000_000 });
+    stream.addTrack(track.stream.getAudioTracks()[0]);
+    const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: bitrate, audioBitsPerSecond: 160_000 });
     const parts = [];
     recorder.ondataavailable = (e) => parts.push(e.data);
-    const title = (lines, y, k) => {
+    const title = (lines, y, k, slam = 0) => {
       g.save();
       g.textAlign = "center";
-      g.font = "italic 900 124px \"Barlow Store\"";
-      const pop = 0.85 + 0.15 * Math.min(1, k * 5);
+      let px = 124;
+      const font = () => (g.font = "italic 900 " + px + "px \"Barlow Store\"");
+      font();
+      while (lines.some((l) => g.measureText(l.toUpperCase()).width > 960)) {
+        px -= 4;
+        font();
+      }
+      const pop = (0.85 + 0.15 * Math.min(1, k * 5)) * (1 + 0.28 * slam);
       g.translate(540, y);
       g.scale(pop, pop);
       lines.forEach((line, i) => {
@@ -420,7 +736,6 @@ async function video() {
     // each clip frame is decoded just before it is drawn (all of them at once would not fit in memory)
     let shown = null;
     let key = "";
-    const total = scenes.reduce((n, s) => n + s.seconds, 0);
     const draw = async (t) => {
       let start = 0;
       let scene = scenes[0];
@@ -431,12 +746,16 @@ async function video() {
       }
       const local = t - start;
       const k = local / scene.seconds;
+      // the first scene starts close up and snaps out
+      const punch = start === 0 ? Math.max(0, 1 - local / 0.45) ** 3 : 0;
       const zoomed = (img, zoom) => {
-        const w = 1080 * zoom;
+        const w = 1080 * zoom * (1 + 0.35 * punch);
         const h = (img.height / img.width) * w;
-        g.drawImage(img, (1080 - w) / 2, (1920 - h) / 2, w, h);
+        // the focus point stays where it is on screen as the picture grows, and no edge comes in
+        const [fx, fy] = scene.focus ?? [0.5, 0.5];
+        g.drawImage(img, (1080 - w) * fx, (1920 - h) * fy, w, h);
       };
-      if (scene.name === "end") {
+      if (!scene.clip) {
         const bg = g.createRadialGradient(540, 700, 60, 540, 700, 1300);
         bg.addColorStop(0, "#2f6fd6");
         bg.addColorStop(0.45, "#164696");
@@ -446,24 +765,27 @@ async function video() {
         const w = 760 * (0.9 + 0.1 * Math.min(1, k * 4));
         const h = (logo.height / logo.width) * w;
         g.drawImage(logo, (1080 - w) / 2, 300, w, h);
-        title(["Free on", "Google Play"], 1340, k);
+        title(scene.lines, 1340, k);
         return;
       }
-      if (scene.name === "offline") zoomed(still, 1 + 0.06 * k);
+      const [a, b] = scene.zoom ?? [1, 1];
+      if (pictures[scene.clip]) zoomed(pictures[scene.clip], a + (b - a) * k);
       else {
-        const clip = clips[scene.name];
+        const clip = clips[scene.clip];
+        const at = (scene.from ?? 0) + local;
         let i = 0;
-        while (i + 1 < clip.times.length && clip.times[i + 1] <= local) i++;
-        if (key !== scene.name + i) {
-          key = scene.name + i;
+        while (i + 1 < clip.times.length && clip.times[i + 1] <= at) i++;
+        if (key !== scene.clip + i) {
+          key = scene.clip + i;
           shown = await createImageBitmap(clip.blobs[i]);
         }
-        zoomed(shown, scene.name === "map" ? 1 + 0.12 * k : 1);
+        zoomed(shown, a + (b - a) * k);
       }
-      title(scene.lines, scene.name === "offline" ? 150 : 1240, k);
+      title(scene.lines, scene.y ?? 1240, k, punch);
     };
     await draw(0);
     recorder.start(1000);
+    player.start();
     const t0 = performance.now();
     for (let t = 0; t < total; t = (performance.now() - t0) / 1000) {
       await draw(t);
@@ -479,9 +801,9 @@ async function video() {
       reader.onload = () => r(reader.result.split(",")[1]);
       reader.readAsDataURL(blob);
     });
-  }, SCENES);
-  writeFileSync(join(dir, "idle-car-empire-short.mp4"), Buffer.from(base64, "base64"));
-  console.log("video: written");
+  }, { scenes, stills, moving, bar, bitrate: Number(process.env.VIDEO_BPS) || 9_000_000 });
+  writeFileSync(join(WORK, "video", `idle-car-empire-${key}.mp4`), Buffer.from(base64, "base64"));
+  console.log(`video: idle-car-empire-${key}.mp4 written`);
   await ctx.close();
 }
 
@@ -489,8 +811,9 @@ const langs = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys
 mkdirSync(WORK, { recursive: true });
 for (const lang of langs) {
   if (lang === "video") {
-    await video();
-    continue;
+    const names = langs.slice(langs.indexOf("video") + 1);
+    for (const name of names.length ? names : Object.keys(VIDEOS)) await video(name);
+    break;
   }
   if (lang === "feature") {
     await feature();

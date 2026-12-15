@@ -1,0 +1,921 @@
+// The browser half of scripts/story-video.mjs: draws the cartoon on the canvas and records it
+// with the voice and the music.
+(() => {
+  const INK = "#20202c";
+  const W = 1080;
+  const H = 1920;
+  let g;
+  let words; // the words inside the pictures, in the video's language
+
+  // ---- drawing helpers
+  const outline = (fill, width = 9) => {
+    if (fill) {
+      g.fillStyle = fill;
+      g.fill();
+    }
+    g.lineWidth = width;
+    g.strokeStyle = INK;
+    g.lineJoin = "round";
+    g.lineCap = "round";
+    g.stroke();
+  };
+  const box = (x, y, w, h, r, fill, width) => {
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    outline(fill, width);
+  };
+  const disc = (x, y, r, fill, width) => {
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    outline(fill, width);
+  };
+  const shape = (points, fill, width) => {
+    g.beginPath();
+    points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    outline(fill, width);
+  };
+  const line = (points, color = INK, width = 9) => {
+    g.beginPath();
+    points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.lineWidth = width;
+    g.strokeStyle = color;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.stroke();
+  };
+  /** A thick coloured stroke with an ink edge: arms and legs. */
+  const limb = (points, color, width) => {
+    line(points, INK, width + 16);
+    line(points, color, width);
+  };
+  const text = (s, x, y, px, fill, { stroke = INK, width = 0, align = "center" } = {}) => {
+    g.font = `900 ${px}px "Arial Black", "Segoe UI Black", sans-serif`;
+    g.textAlign = align;
+    g.textBaseline = "middle";
+    g.lineJoin = "round";
+    if (width) {
+      g.lineWidth = width;
+      g.strokeStyle = stroke;
+      g.strokeText(s, x, y);
+    }
+    g.fillStyle = fill;
+    g.fillText(s, x, y);
+  };
+  const at = (x, y, s, rot, draw) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+    g.scale(s, s);
+    draw();
+    g.restore();
+  };
+  /** 0→1 with a little overshoot, `delay` seconds after the scene starts. */
+  const pop = (t, delay = 0, dur = 0.35) => {
+    const k = Math.min(1, Math.max(0, (t - delay) / dur));
+    return Math.max(0, 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2);
+  };
+  const sky = (top, bottom) => {
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, top);
+    bg.addColorStop(1, bottom);
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+  };
+  const floor = (y, color) => {
+    g.fillStyle = color;
+    g.fillRect(0, y, W, H - y);
+    line([[0, y], [W, y]]);
+  };
+  /** A starburst behind something surprising. */
+  const rays = (x, y, t, color) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(t * 0.15);
+    g.fillStyle = color;
+    for (let i = 0; i < 16; i++) {
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.arc(0, 0, 1500, (i / 16) * Math.PI * 2, ((i + 0.45) / 16) * Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  };
+
+  // ---- the hero: a young man in an orange cap and a blue hoodie, feet at (0, 0)
+  const hero = (x, y, s, t, { mood = "happy", arms = "down", soot = false, legs = true } = {}) =>
+    at(x, y + Math.sin(t * 5) * 5, s, 0, () => {
+      if (legs) {
+        limb([[-55, -210], [-62, -40]], "#3d4a6b", 62);
+        limb([[55, -210], [62, -40]], "#3d4a6b", 62);
+        box(-125, -55, 115, 55, 26, "#e8e4da");
+        box(10, -55, 115, 55, 26, "#e8e4da");
+      }
+      const reach = {
+        down: [[[-105, -430], [-150, -330], [-140, -230]], [[105, -430], [150, -330], [140, -230]]],
+        up: [[[-105, -430], [-190, -520], [-200, -640]], [[105, -430], [190, -520], [200, -640]]],
+        wave: [[[-105, -430], [-150, -330], [-140, -230]], [[105, -430], [210, -470], [225, -590]]],
+        hold: [[[-105, -430], [-160, -310], [-40, -300]], [[105, -430], [160, -310], [40, -300]]],
+      }[arms];
+      for (const a of reach) limb(a, "#2f6fd6", 58);
+      for (const a of reach) disc(a[2][0], a[2][1], 36, "#f2b98f");
+      box(-130, -470, 260, 290, 90, "#2f6fd6");
+      box(-72, -300, 144, 70, 30, "#2861bd", 7);
+      line([[-34, -460], [-38, -380]], "#fff", 8);
+      line([[34, -460], [38, -380]], "#fff", 8);
+      // head
+      disc(-168, -610, 34, "#f2b98f");
+      disc(168, -610, 34, "#f2b98f");
+      g.beginPath();
+      g.ellipse(0, -620, 172, 168, 0, 0, Math.PI * 2);
+      outline("#f7c49b");
+      // cap over dark hair
+      g.beginPath();
+      g.ellipse(0, -724, 176, 112, 0, Math.PI, Math.PI * 2);
+      outline("#ff8a2b");
+      box(-178, -742, 356, 44, 22, "#e56f12");
+      shape([[60, -714], [235, -692], [216, -666], [70, -679]], "#e56f12");
+      line([[-150, -696], [-135, -660], [-118, -692]], "#4a2c1d", 16);
+      // eyes
+      const blink = (t + 0.7) % 2.6 < 0.12;
+      const wide = mood === "shock" ? 1.35 : 1;
+      for (const side of [-1, 1]) {
+        const ex = side * 66;
+        if (blink && mood !== "shock") line([[ex - 36, -610], [ex + 36, -610]]);
+        else {
+          g.beginPath();
+          g.ellipse(ex, -610, 42 * wide, 50 * wide, 0, 0, Math.PI * 2);
+          outline("#fff", 7);
+          const look = mood === "sad" ? [0, 16] : mood === "idea" ? [0, -16] : [side * -6, 4];
+          g.beginPath();
+          g.arc(ex + look[0], -610 + look[1], mood === "shock" ? 11 : 19, 0, Math.PI * 2);
+          g.fillStyle = INK;
+          g.fill();
+          disc(ex + look[0] + 7, -618 + look[1], 3, "#fff", 0.01);
+        }
+        const lift = mood === "sad" ? [18, 0] : mood === "focus" ? [-14, 8] : mood === "shock" ? [0, -10] : [0, -2];
+        line([[ex - 36, -682 + (side < 0 ? lift[0] : -lift[0]) * 0.6 + lift[1]], [ex + 36, -682 + (side < 0 ? -lift[0] : lift[0]) * 0.6 + lift[1]]], "#4a2c1d", 15);
+      }
+      line([[-4, -590], [-14, -552], [8, -548]], INK, 7);
+      // mouth
+      g.beginPath();
+      if (mood === "happy" || mood === "idea") {
+        g.moveTo(-62, -520);
+        g.quadraticCurveTo(0, -450, 62, -520);
+        g.closePath();
+        outline("#8c2f39", 8);
+      } else if (mood === "shock") {
+        g.ellipse(0, -500, 36, 48, 0, 0, Math.PI * 2);
+        outline("#8c2f39", 8);
+      } else {
+        g.moveTo(-50, mood === "sad" ? -488 : -505);
+        g.quadraticCurveTo(0, mood === "sad" ? -535 : -505, 50, mood === "sad" ? -488 : -505);
+        outline(null, 9);
+      }
+      if (soot) for (const [sx, sy, r] of [[-105, -555, 34], [95, -530, 27], [20, -720, 30], [-60, -400, 40], [80, -330, 24]]) {
+        g.beginPath();
+        g.arc(sx, sy, r, 0, Math.PI * 2);
+        g.fillStyle = "rgba(30,28,36,.55)";
+        g.fill();
+      }
+    });
+
+  const wheel = (x, y, r, spin) => {
+    disc(x, y, r, "#2c2c38");
+    disc(x, y, r * 0.55, "#c9ced8", 7);
+    for (let i = 0; i < 3; i++) {
+      const a = spin + (i * Math.PI) / 3;
+      line([[x - Math.cos(a) * r * 0.5, y - Math.sin(a) * r * 0.5], [x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5]], INK, 6);
+    }
+  };
+  /** A sports car from the side, wheels on (0, 0). */
+  const car = (x, y, s, color, spin = 0) =>
+    at(x, y, s, 0, () => {
+      g.beginPath();
+      g.moveTo(-390, -70);
+      g.quadraticCurveTo(-395, -170, -270, -185);
+      g.quadraticCurveTo(-150, -310, 40, -305);
+      g.quadraticCurveTo(160, -300, 225, -195);
+      g.quadraticCurveTo(390, -180, 395, -100);
+      g.lineTo(385, -50);
+      g.lineTo(-375, -50);
+      g.closePath();
+      outline(color);
+      shape([[-200, -190], [-110, -270], [-15, -272], [-15, -190]], "#bfe6ff", 7);
+      shape([[20, -272], [110, -262], [170, -190], [20, -190]], "#bfe6ff", 7);
+      box(340, -150, 48, 34, 12, "#fff2a8", 6);
+      box(-388, -145, 34, 34, 10, "#ff5d5d", 6);
+      line([[-120, -165], [260, -165]], "rgba(255,255,255,.55)", 12);
+      wheel(-230, -45, 88, spin);
+      wheel(240, -45, 88, spin);
+    });
+
+  const priceTag = (x, y, s, label, t) =>
+    at(x, y, s, Math.sin(t * 3) * 0.08, () => {
+      line([[0, -190], [0, -80]], INK, 8);
+      shape([[0, -110], [250, -30], [250, 140], [-250, 140], [-250, -30]], "#ffd93d");
+      disc(0, -60, 22, "#fff");
+      text(label, 0, 55, label.length > 9 ? 56 : 76, INK);
+    });
+
+  const coin = (x, y, r, rot) =>
+    at(x, y, 1, rot, () => {
+      disc(0, 0, r, "#ffcf3f");
+      disc(0, 0, r * 0.66, "#f2b01e", 6);
+      text("1", 0, 2, r * 0.8, INK);
+    });
+
+  /** The homemade car: a stool on a plank with cart wheels and a washing machine motor. */
+  const junker = (x, y, s, spin, t) =>
+    at(x, y + Math.sin(t * 26) * 4, s, Math.sin(t * 13) * 0.02, () => {
+      box(-330, -130, 660, 60, 18, "#c98a4b");
+      line([[-260, -100], [-100, -100]], "#9c6330", 8);
+      // the drum
+      box(120, -330, 220, 200, 30, "#e9eef5");
+      disc(230, -225, 62, "#9fc7e8");
+      disc(230, -225, 30, "#6f98bd", 6);
+      disc(150, -300, 12, "#ff5d5d", 5);
+      // the stool
+      line([[-170, -130], [-150, -260]], "#8a5a2b", 26);
+      line([[-40, -130], [-60, -260]], "#8a5a2b", 26);
+      box(-200, -300, 190, 48, 16, "#b5763a");
+      // the wheel to steer: a pot lid
+      line([[60, -130], [20, -300]], INK, 14);
+      disc(10, -320, 60, "#d9dde6");
+      disc(10, -320, 14, "#20202c");
+      wheel(-240, -55, 72, spin);
+      wheel(240, -55, 72, spin);
+    });
+
+  const laptop = (x, y, s, screen) =>
+    at(x, y, s, 0, () => {
+      box(-420, -560, 840, 560, 34, "#3a3f55");
+      g.save();
+      g.beginPath();
+      g.roundRect(-385, -525, 770, 490, 12);
+      g.clip();
+      screen();
+      g.restore();
+      box(-385, -525, 770, 490, 12, null, 7);
+      shape([[-520, 60], [-420, 0], [420, 0], [520, 60]], "#c9ced8");
+      box(-520, 60, 1040, 44, 20, "#aab1c0");
+    });
+
+  /** A phone with a frame of the game on it. */
+  const phone = (img, t) => {
+    const k = Math.min(1, t * 3);
+    const h = 1290;
+    const w = (h * 1080) / 1920;
+    at(540, 700 + (1 - pop(t)) * 300, 0.96 + 0.04 * k, Math.sin(t * 1.4) * 0.012, () => {
+      box(-w / 2 - 28, -h / 2 - 28, w + 56, h + 56, 80, "#2c2f40", 12);
+      g.save();
+      g.beginPath();
+      g.roundRect(-w / 2, -h / 2, w, h, 54);
+      g.clip();
+      g.drawImage(img, -w / 2, -h / 2, w, h);
+      g.restore();
+      box(-95, -h / 2 + 16, 190, 44, 22, "#14151f", 4);
+    });
+  };
+
+  // ---- the scenes: t seconds in, k the part done
+  const ART = {
+    showroom(t) {
+      sky("#1c2350", "#4a3b7c");
+      rays(540, 800, t, "rgba(255,255,255,.06)");
+      floor(1150, "#2b2450");
+      g.beginPath();
+      g.ellipse(540, 1150, 500, 90, 0, 0, Math.PI * 2);
+      outline("#6c5fc7");
+      car(540, 1120, 1.12, "#e8333f");
+      priceTag(740, 520, 1.1 * pop(t, 0.6), "$999 999", t);
+      for (const [x, y, d] of [[180, 560, 0], [300, 420, 0.4], [900, 820, 0.8], [130, 900, 1.2]]) {
+        const s = 20 + Math.sin((t + d) * 6) * 14;
+        shape([[x, y - s * 2], [x + s / 2, y - s / 2], [x + s * 2, y], [x + s / 2, y + s / 2], [x, y + s * 2], [x - s / 2, y + s / 2], [x - s * 2, y], [x - s / 2, y - s / 2]], "#fff6b0", 5);
+      }
+    },
+    dream(t) {
+      sky("#7fc8ff", "#d8f0ff");
+      floor(1270, "#8fcf6a");
+      const s = pop(t, 0.15);
+      at(600, 440, s, 0, () => {
+        for (const [x, y, r] of [[-260, 0, 170], [-60, -90, 220], [190, -50, 200], [300, 80, 150], [40, 100, 220], [-160, 120, 170]]) disc(x, y, r, "#fff");
+        for (const [x, y, r] of [[-260, 0, 165], [-60, -90, 215], [190, -50, 195], [300, 80, 145], [40, 100, 215], [-160, 120, 165]]) {
+          g.beginPath();
+          g.arc(x, y, r, 0, Math.PI * 2);
+          g.fillStyle = "#fff";
+          g.fill();
+        }
+        car(20, 130, 0.72, "#e8333f", t * 8);
+        // sunglasses on whoever is driving
+        box(-28, -92, 52, 28, 12, INK, 4);
+        box(34, -92, 52, 28, 12, INK, 4);
+      });
+      disc(330, 760, 34 * pop(t, 0.05), "#fff");
+      disc(390, 690, 55 * pop(t, 0.1), "#fff");
+      hero(290, 1500, 0.95, t, { mood: "happy" });
+    },
+    dealer(t, k) {
+      sky("#ffcf8a", "#ffe9c9");
+      box(120, 330, 840, 870, 20, "#4f6d8f");
+      box(160, 380, 760, 150, 24, "#22304a");
+      text(words.dealer, 540, 457, 84, "#ffd93d");
+      for (let i = 0; i < 8; i++) shape([[120 + i * 105, 560], [225 + i * 105, 560], [225 + i * 105, 640], [172 + i * 105, 680], [120 + i * 105, 640]], i % 2 ? "#fff" : "#e8333f", 7);
+      box(180, 720, 450, 420, 12, "#bfe6ff");
+      car(405, 1110, 0.5, "#31b36b");
+      box(680, 720, 230, 480, 12, "#8ed0f5");
+      disc(720, 960, 14, "#ffd93d", 5);
+      floor(1200, "#9aa0ae");
+      hero(120 + k * 660, 1500, 0.8, t * 2, { mood: "happy", arms: "wave" });
+    },
+    price(t) {
+      sky("#ffd36b", "#ff9f55");
+      rays(540, 650, t, "rgba(255,255,255,.22)");
+      priceTag(540, 520, 1.75 * pop(t), "$999 999", t);
+      hero(540, 1720, 1.15, t, { mood: "shock" });
+    },
+    wallet(t) {
+      sky("#3f8f86", "#256b69");
+      rays(540, 780, t, "rgba(255,255,255,.07)");
+      at(540, 820 + Math.sin(t * 4) * 6, pop(t), -0.05, () => {
+        box(-390, -330, 780, 250, 50, "#7a4a2a");
+        box(-350, -270, 700, 160, 30, "#2b1a12");
+        box(-390, -170, 780, 430, 60, "#a5673a");
+        g.setLineDash([26, 20]);
+        box(-355, -135, 710, 360, 44, null, 5);
+        g.setLineDash([]);
+        box(210, -20, 200, 130, 40, "#8b522c");
+        disc(270, 45, 26, "#ffd93d");
+      });
+      // two hands holding it
+      for (const side of [-1, 1]) {
+        limb([[540 + side * 520, 1500], [540 + side * 390, 1010]], "#2f6fd6", 150);
+        disc(540 + side * 385, 970, 95, "#f7c49b");
+        for (let i = 0; i < 3; i++) box(540 + side * 385 - (side > 0 ? 120 : 0), 900 + i * 55, 120, 48, 24, "#f7c49b", 7);
+      }
+    },
+    coins(t) {
+      sky("#3f8f86", "#256b69");
+      box(60, 1080, 960, 300, 30, "#b5763a");
+      [[320, 0.1], [540, 0.3], [760, 0.5]].forEach(([x, d], i) => {
+        const k = Math.min(1, Math.max(0, (t - d) / 0.45));
+        coin(x, 200 + 790 * k * k - Math.abs(Math.sin(Math.max(0, t - d - 0.45) * 9)) * 90 * Math.max(0, 1 - (t - d - 0.45) * 2), 105, (1 - k) * 5 + i * 0.3);
+      });
+      at(560, 520, pop(t, 0.9), 0.12 + Math.sin(t * 3) * 0.05, () => {
+        shape([[-190, -250], [190, -250], [190, 240], [140, 210], [95, 250], [45, 210], [0, 250], [-50, 210], [-95, 250], [-145, 210], [-190, 240]], "#fffdf2");
+        text(words.canteen, 0, -180, 46, INK);
+        words.menu.forEach((s, i) => text(s, 0, -80 + i * 75, 34, "#4a4a58"));
+        text(words.total, 0, 160, 48, "#e8333f");
+      });
+      // a moth that had been living there
+      const mx = 170 + Math.sin(t * 4) * 70;
+      const my = 760 - t * 130 + Math.sin(t * 11) * 30;
+      const flap = Math.abs(Math.sin(t * 24));
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.ellipse(mx + side * 38, my, 40, 16 + flap * 30, side * 0.6, 0, Math.PI * 2);
+        outline("#d9cbb0", 6);
+      }
+      disc(mx, my, 18, "#8b7a63", 6);
+    },
+    garage(t) {
+      sky("#6d5a4a", "#4f4036");
+      for (let y = 120; y < 1200; y += 120) line([[0, y], [W, y]], "rgba(0,0,0,.18)", 6);
+      box(90, 330, 420, 330, 16, "#c98a4b");
+      // tools on the board
+      line([[170, 390], [170, 580]], "#c9ced8", 26);
+      disc(170, 390, 34, "#c9ced8", 7);
+      box(260, 390, 130, 60, 10, "#8d96a8");
+      line([[325, 450], [325, 600]], "#8a5a2b", 24);
+      shape([[420, 390], [470, 390], [450, 600], [435, 600]], "#ff8a2b", 7);
+      box(640, 380, 340, 40, 8, "#b5763a");
+      for (const [x, c] of [[660, "#e8333f"], [760, "#31b36b"], [860, "#3b82f6"]]) box(x, 300, 90, 80, 12, c, 7);
+      disc(810, 700, 120, "#2c2c38");
+      disc(810, 700, 55, "#4f4036", 7);
+      box(300, 180, 480, 110, 20, "#22304a");
+      text(words.garage, 540, 237, words.garage.length > 12 ? 34 : 56, "#ffd93d");
+      floor(1200, "#7d7f87");
+      box(700, 1010, 290, 190, 20, "#e8333f");
+      box(780, 960, 130, 60, 16, null, 9);
+      hero(400, 1460, 1, t, { mood: "focus", arms: "wave" });
+      at(625, 870, 1, -0.6 + Math.sin(t * 9) * 0.35, () => {
+        limb([[0, 40], [0, -130]], "#c9ced8", 34);
+        disc(0, -160, 52, "#c9ced8");
+        box(-20, -235, 40, 80, 6, "#4f4036", 6);
+      });
+    },
+    parts(t) {
+      sky("#8ec5ff", "#cfe6ff");
+      rays(540, 700, t, "rgba(255,255,255,.25)");
+      const card = (x, y, d, label, draw) =>
+        at(x, y, pop(t, d), Math.sin(t * 2 + d * 5) * 0.03, () => {
+          box(-220, -220, 440, 440, 50, "#fff");
+          draw();
+          box(-200, 170, 400, 100, 30, "#ffd93d");
+          text(label, 0, 222, 44, INK);
+        });
+      card(290, 420, 0, words.stool, () => {
+        line([[-90, -40], [-120, 130]], "#8a5a2b", 34);
+        line([[90, -40], [120, 130]], "#8a5a2b", 34);
+        line([[0, -40], [0, 140]], "#8a5a2b", 34);
+        box(-140, -110, 280, 80, 24, "#b5763a");
+      });
+      card(790, 720, 0.9, words.wheels, () => {
+        wheel(-80, -30, 100, t * 3);
+        wheel(95, 45, 80, -t * 3);
+      });
+      card(330, 1060, 1.8, words.motor, () => {
+        box(-140, -150, 280, 290, 30, "#e9eef5");
+        line([[-140, -80], [140, -80]], INK, 7);
+        disc(0, 30, 90, "#9fc7e8");
+        disc(0, 30, 45, "#6f98bd", 7);
+        disc(-90, -115, 16, "#ff5d5d", 5);
+        disc(-40, -115, 16, "#31b36b", 5);
+      });
+    },
+    drive(t, k) {
+      sky("#8ec5ff", "#dff1ff");
+      floor(1080, "#8fcf6a");
+      g.fillStyle = "#6b6e78";
+      g.fillRect(0, 1090, W, 220);
+      line([[0, 1090], [W, 1090]]);
+      line([[0, 1310], [W, 1310]]);
+      for (let x = 40; x < W; x += 190) line([[x, 1200], [x + 90, 1200]], "#fff", 16);
+      // the measured two metres
+      line([[200, 1320], [860, 1320]], "#fff", 12);
+      for (const x of [200, 530, 860]) line([[x, 1295], [x, 1345]], "#fff", 12);
+      text("0 " + words.metre, 200, 1378, 46, "#fff", { width: 12 });
+      text("1 " + words.metre, 530, 1378, 46, "#fff", { width: 12 });
+      text("2 " + words.metre, 860, 1378, 46, "#fff", { width: 12 });
+      const x = 290 + Math.min(1, k * 1.15) * 480;
+      for (let i = 0; i < 4; i++) disc(x - 330 - i * 75 - ((t * 200) % 75), 900 - i * 30, 30 + i * 14, "rgba(255,255,255,.85)", 6);
+      hero(x - 90, 990, 0.66, t * 3, { mood: "happy", arms: "up", legs: false });
+      junker(x, 1140, 0.9, t * 9, t);
+    },
+    crash(t, k, scene) {
+      // as the hook it opens already exploding, and the headline takes the place of "БАХ!"
+      if (scene.big) t += 0.25;
+      const shake = Math.max(0, 0.5 - t) * 60;
+      g.translate(Math.sin(t * 90) * shake, Math.cos(t * 70) * shake);
+      sky("#ffb04a", "#ff6a3d");
+      rays(540, 850, t * 3, "rgba(255,255,255,.2)");
+      const burst = [];
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const r = (i % 2 ? 300 : 520) * pop(t, 0, 0.25);
+        burst.push([540 + Math.cos(a) * r, 850 + Math.sin(a) * r * 0.9]);
+      }
+      shape(burst, "#ffe36e", 12);
+      const fly = (dx, dy, spin, draw) => at(540 + dx * Math.min(1.2, t * 1.6), 850 + dy * Math.min(1.2, t * 1.6) + 260 * t * t, 1, spin * t, draw);
+      fly(-360, -420, 7, () => wheel(0, 0, 80, 0));
+      fly(380, -340, -6, () => wheel(0, 0, 80, 0));
+      fly(-330, 190, -4, () => box(-95, -28, 190, 56, 16, "#b5763a"));
+      fly(330, 230, 5, () => {
+        box(-90, -90, 180, 180, 26, "#e9eef5");
+        disc(0, 0, 52, "#9fc7e8");
+      });
+      fly(40, -520, 9, () => {
+        disc(0, 0, 66, "#d9dde6");
+        disc(0, 0, 16, INK);
+      });
+      if (!scene.big) text(words.bang, 540, 330, 190 * pop(t, 0.05), "#fff", { width: 30 });
+      hero(540, 1330, 0.95, t * 0.3, { mood: "shock", soot: true, arms: "up" });
+    },
+    idea(t) {
+      const lit = t > 1.6;
+      sky(lit ? "#ffdf7a" : "#33406b", lit ? "#ffb347" : "#222a4a");
+      if (lit) rays(540, 500, t, "rgba(255,255,255,.3)");
+      // the factory rises behind him
+      const up = (1 - pop(t, 2.3, 0.6)) * 900;
+      at(540, 1150 + up, 1, 0, () => {
+        for (const x of [-380, -250]) {
+          box(x, -600, 90, 600, 10, "#e8333f");
+          box(x, -600, 90, 70, 4, "#fff", 7);
+        }
+        shape([[-470, 0], [-470, -270], [-260, -400], [-260, -270], [-30, -400], [-30, -270], [200, -400], [200, -270], [470, -270], [470, 0]], "#7fb2e8");
+        for (let i = 0; i < 6; i++) box(-420 + i * 145, -190, 90, 110, 10, "#fff2a8", 7);
+      });
+      floor(1150 + 0, "#4b4f5c");
+      if (lit) {
+        at(540, 330, pop(t, 1.6), 0, () => {
+          disc(0, -40, 130, "#fff6a0");
+          box(-60, 70, 120, 90, 16, "#aab1c0");
+          line([[-60, 100], [60, 100]]);
+          line([[-60, 130], [60, 130]]);
+          line([[-40, -30], [0, 70], [40, -30]], "#e59a12", 12);
+        });
+      }
+      hero(540, 1480, 1, t, { mood: lit ? "idea" : "focus", arms: lit ? "up" : "down", soot: !lit });
+    },
+    factoryPrice(t) {
+      sky("#9fb4d8", "#d5deef");
+      at(540, 940, 1, 0, () => {
+        for (const x of [-360, -230]) box(x, -590, 90, 590, 10, "#e8333f");
+        shape([[-440, 0], [-440, -260], [-230, -390], [-230, -260], [0, -390], [0, -260], [230, -390], [230, -260], [440, -260], [440, 0]], "#7fb2e8");
+        for (let i = 0; i < 5; i++) box(-390 + i * 170, -180, 100, 110, 10, "#fff2a8", 7);
+      });
+      floor(940, "#8a8f9c");
+      priceTag(600, 330, 1.45 * pop(t, 0.3), "$999 999 999", t);
+      hero(330, 1480, 0.85, t, { mood: "sad" });
+    },
+    code(t) {
+      sky("#141a38", "#252c58");
+      box(640, 130, 340, 380, 16, "#0d1230");
+      disc(880, 230, 55, "#fff2c0");
+      for (const [x, y] of [[690, 200], [760, 320], [920, 380], [700, 440]]) disc(x, y, 5 + Math.sin(t * 5 + x) * 2, "#fff", 0.01);
+      line([[810, 130], [810, 510]]);
+      line([[640, 320], [980, 320]]);
+      hero(540, 1190, 1.05, t, { mood: "focus", legs: false });
+      // symbols flying off the keyboard
+      ["{ }", "</>", ";", "if", "++", "( )"].forEach((s, i) => {
+        const k = (t * 0.55 + i / 6) % 1;
+        text(s, 540 + (i - 2.5) * 170 + Math.sin(k * 6 + i) * 30, 950 - k * 620, 64, `rgba(120,255,190,${1 - k})`);
+      });
+      box(-20, 1180, W + 40, 90, 14, "#8a5a2b");
+      g.fillStyle = "#6e4520";
+      g.fillRect(0, 1275, W, H - 1275);
+      // the back of his laptop
+      shape([[270, 1180], [320, 800], [760, 800], [810, 1180]], "#c9ced8");
+      disc(540, 990, 46, "#ff8a2b");
+      for (const side of [-1, 1]) disc(540 + side * 330, 1170 + Math.sin(t * 22 + side) * 14, 48, "#f7c49b");
+      box(880, 1060, 110, 130, 20, "#fff");
+      line([[900, 1040 - Math.sin(t * 3) * 10], [915, 990], [900, 950]], "rgba(255,255,255,.7)", 10);
+    },
+    empty(t, k) {
+      sky("#d9794a", "#b85a34");
+      laptop(540, 1010, pop(t) * 1.02, () => {
+        g.fillStyle = "#8fcf6a";
+        g.fillRect(-385, -525, 770, 490);
+        for (let x = -385; x < 385; x += 96) line([[x, -525], [x, -35]], "rgba(255,255,255,.35)", 4);
+        for (let y = -525; y < -35; y += 96) line([[-385, y], [385, y]], "rgba(255,255,255,.35)", 4);
+        // a tumbleweed rolls through
+        const x = -450 + k * 900;
+        at(x, -150 - Math.abs(Math.sin(t * 6)) * 60, 1, t * 7, () => {
+          for (let i = 0; i < 7; i++) {
+            g.beginPath();
+            g.ellipse(0, 0, 58, 26 + i * 4, (i * Math.PI) / 7, 0, Math.PI * 2);
+            g.lineWidth = 5;
+            g.strokeStyle = "#8a6a3a";
+            g.stroke();
+          }
+        });
+        const cx = Math.sin(t * 2) * 200;
+        const cy = -320 + Math.cos(t * 3) * 80;
+        shape([[cx, cy], [cx + 70, cy + 60], [cx + 34, cy + 62], [cx + 52, cy + 108], [cx + 24, cy + 118], [cx + 8, cy + 72], [cx - 16, cy + 96]], "#fff", 6);
+      });
+      disc(880, 1270, 110, "#fff");
+      disc(880, 1270, 72, "#7a4a2a", 7);
+    },
+    bike(t, k) {
+      sky("#9ad2ff", "#e6f5ff");
+      for (const [x, h] of [[30, 420], [230, 300], [820, 380], [940, 260]]) {
+        box(x, 1080 - h, 170, h, 10, "#8c9ec4");
+        for (let y = 1110 - h; y < 1040; y += 80) box(x + 35, y, 100, 40, 6, "#fff2a8", 5);
+      }
+      floor(1080, "#8fcf6a");
+      g.fillStyle = "#6b6e78";
+      g.fillRect(0, 1180, W, 220);
+      line([[0, 1180], [W, 1180]]);
+      line([[0, 1400], [W, 1400]]);
+      const x = 200 + k * 620;
+      // a red car overtakes him
+      car(-500 + k * 2400, 1140, 0.6, "#e8333f", t * 20);
+      hero(x, 1196, 0.6, t * 3, { mood: "sad", legs: false, arms: "hold" });
+      for (const side of [-1, 1]) wheel(x + side * 170, 1270, 105, t * 7);
+      line([[x - 170, 1270], [x - 40, 1270], [x + 90, 1110], [x - 90, 1110], [x - 40, 1270]], "#e8333f", 20);
+      line([[x + 90, 1110], [x + 170, 1270]], "#e8333f", 20);
+      line([[x + 90, 1110], [x + 70, 1030], [x + 130, 1020]], INK, 18);
+      line([[x - 130, 1095], [x - 50, 1095]], INK, 24);
+      limb([[x - 40, 1080], [x + 30, 1160], [x - 30 + Math.cos(t * 7) * 30, 1260 + Math.sin(t * 7) * 30]], "#3d4a6b", 40);
+    },
+    logo(t, k, scene, logo) {
+      sky("#2f6fd6", "#0a0e1e");
+      rays(540, 640, t, "rgba(255,255,255,.08)");
+      const w = 800 * pop(t, 0, 0.5);
+      g.drawImage(logo, 540 - w / 2, 640 - (w * logo.height) / logo.width / 2, w, (w * logo.height) / logo.width);
+      for (let i = 0; i < 70; i++) {
+        const x = (i * 157) % W;
+        const y = ((i * 89 + t * (260 + (i % 5) * 60)) % 1800) - 80;
+        at(x, y, 1, t * 4 + i, () => {
+          g.fillStyle = ["#ffd93d", "#e8333f", "#31b36b", "#ffffff", "#ff8a2b"][i % 5];
+          g.fillRect(-10, -18, 20, 36);
+        });
+      }
+      hero(540, 1410, 0.6, t * 2, { mood: "happy", arms: "up" });
+    },
+    play(t, k, scene, logo) {
+      sky("#2f6fd6", "#0a0e1e");
+      rays(540, 640, t + 3, "rgba(255,255,255,.08)");
+      const w = 800;
+      g.drawImage(logo, 540 - w / 2, 640 - (w * logo.height) / logo.width / 2, w, (w * logo.height) / logo.width);
+      at(540, 1190, pop(t, 0.15) * (1 + Math.sin(t * 7) * 0.025), 0, () => {
+        box(-360, -100, 720, 200, 100, "#31b36b", 12);
+        shape([[-280, -50], [-190, 0], [-280, 50]], "#fff", 7);
+        text(words.download, 55, 0, words.download.length > 7 ? 66 : 76, "#fff", { width: 12 });
+      });
+    },
+  };
+
+  /** The line near the bottom: each word appears as it is said, the current one yellow and popping.
+   *  The voice is cut into words by their length, which is close enough within one short line. */
+  const caption = (scene, t) => {
+    const words = scene.say.split(" ");
+    const weight = (w) => w.length + 1 + (/[,:]$/.test(w) ? 3 : /[.!?…]$/.test(w) ? 5 : 0);
+    const total = words.reduce((n, w) => n + weight(w), 0);
+    g.save();
+    g.font = '900 66px "Arial Black", "Segoe UI Black", sans-serif';
+    g.textBaseline = "middle";
+    g.textAlign = "left";
+    const space = g.measureText(" ").width * 1.7;
+    const rows = [{ items: [], width: 0 }];
+    let before = 0;
+    for (const word of words) {
+      const width = g.measureText(word).width;
+      let row = rows[rows.length - 1];
+      if (row.items.length && row.width + space + width > 900) rows.push((row = { items: [], width: 0 }));
+      const at = row.items.length ? row.width + space : 0;
+      row.items.push({ word, x: at, width, start: 0.05 + (scene.voiceSeconds * 0.96 * before) / total });
+      row.width = at + width;
+      before += weight(word);
+    }
+    const top = 1510 - ((rows.length - 1) * 84) / 2;
+    let now = -1;
+    for (const row of rows) for (const it of row.items) if (t >= it.start) now = Math.max(now, it.start);
+    rows.forEach((row, r) => {
+      const left = 540 - row.width / 2;
+      for (const it of row.items) {
+        if (t < it.start) continue;
+        const current = it.start === now;
+        const k = Math.min(1, (t - it.start) / 0.14);
+        const pop = current ? 1 + 0.28 * (1 - k) ** 2 : 1;
+        g.save();
+        g.translate(left + it.x + it.width / 2, top + r * 84);
+        g.scale(pop, pop);
+        g.lineJoin = "round";
+        g.lineWidth = 17;
+        g.strokeStyle = INK;
+        g.strokeText(it.word, -it.width / 2, 0);
+        g.fillStyle = current ? "#ffd93d" : "#fff";
+        g.fillText(it.word, -it.width / 2, 0);
+        g.restore();
+      }
+    });
+    g.restore();
+  };
+
+  const EMOJI = { showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
+  /** A sticker that bounces in at the top right, out of the way of the app's buttons. */
+  const sticker = (scene, t) => {
+    const emoji = scene.emoji ?? EMOJI[scene.art];
+    if (!emoji || t < 0.12) return;
+    g.save();
+    g.translate(880, 270);
+    const s = pop(t, 0.12, 0.3);
+    g.scale(s, s);
+    g.rotate(Math.sin(t * 5) * 0.12);
+    g.font = '190px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(emoji, 0, 0);
+    g.restore();
+  };
+
+  /** The hook's headline: large, high on the screen, slamming in. */
+  const headline = (rows, t) => {
+    const s = 1 + 0.15 * Math.max(0, 1 - t / 0.25);
+    g.save();
+    g.translate(540, 330);
+    g.scale(s, s);
+    g.rotate(-0.03);
+    g.font = '900 112px "Arial Black", "Segoe UI Black", sans-serif';
+    const px = Math.min(112, Math.floor((112 * 900) / Math.max(...rows.map((r) => g.measureText(r).width))));
+    rows.forEach((row, i) => text(row, 0, i * px * 1.2, px, i ? "#ffd93d" : "#fff", { width: 30 }));
+    g.restore();
+  };
+
+  // ---- sounds, scheduled on an offline context
+  const tone = (a, dest, at, { type = "sine", from, to = from, dur, gain }) => {
+    const o = a.createOscillator();
+    const v = a.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(from, at);
+    o.frequency.exponentialRampToValueAtTime(to, at + dur);
+    v.gain.setValueAtTime(gain, at);
+    v.gain.exponentialRampToValueAtTime(0.001, at + dur);
+    o.connect(v).connect(dest);
+    o.start(at);
+    o.stop(at + dur);
+  };
+  const noise = (a, dest, at, dur, gain) => {
+    const buf = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+    const src = a.createBufferSource();
+    const low = a.createBiquadFilter();
+    const v = a.createGain();
+    low.type = "lowpass";
+    low.frequency.value = 1400;
+    v.gain.value = gain;
+    src.buffer = buf;
+    src.connect(low).connect(v).connect(dest);
+    src.start(at);
+  };
+  const SFX = {
+    whoosh: (a, d, t) => {
+      const buf = a.createBuffer(1, Math.ceil(a.sampleRate * 0.25), a.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / data.length);
+      const src = a.createBufferSource();
+      const band = a.createBiquadFilter();
+      const v = a.createGain();
+      band.type = "bandpass";
+      band.Q.value = 1.2;
+      band.frequency.setValueAtTime(500, t);
+      band.frequency.exponentialRampToValueAtTime(3200, t + 0.22);
+      v.gain.value = 0.35;
+      src.buffer = buf;
+      src.connect(band).connect(v).connect(d);
+      src.start(t);
+    },
+    boom: (a, d, t) => {
+      tone(a, d, t, { from: 160, to: 35, dur: 0.55, gain: 0.8 });
+      noise(a, d, t, 0.4, 0.5);
+    },
+    coins: (a, d, t) => [0.55, 0.75, 0.95].forEach((s) => tone(a, d, t + s, { type: "triangle", from: 1900, to: 2500, dur: 0.18, gain: 0.25 })),
+    pops: (a, d, t) => [0, 0.9, 1.8].forEach((s) => tone(a, d, t + s, { from: 300, to: 900, dur: 0.12, gain: 0.4 })),
+    crash: (a, d, t) => {
+      noise(a, d, t, 1.1, 0.9);
+      tone(a, d, t, { type: "square", from: 140, to: 40, dur: 0.6, gain: 0.25 });
+    },
+    ding: (a, d, t) => [1568, 2093].forEach((f, i) => tone(a, d, t + 1.6 + i * 0.09, { type: "triangle", from: f, dur: 0.7, gain: 0.3 })),
+    fanfare: (a, d, t) => [523, 659, 784, 1047].forEach((f, i) => tone(a, d, t + i * 0.11, { type: "triangle", from: f, dur: i === 3 ? 0.9 : 0.2, gain: 0.25 })),
+  };
+
+  const base64 = (blob) =>
+    new Promise((r) => {
+      const reader = new FileReader();
+      reader.onload = () => r(reader.result.split(",")[1]);
+      reader.readAsDataURL(blob);
+    });
+
+  window.makeStory = async (scenes, { words: inPictures, stills, bitrate }) => {
+    words = inPictures;
+    const canvas = document.querySelector("canvas");
+    g = canvas.getContext("2d");
+    const logo = await createImageBitmap(await (await fetch("logo.webp")).blob());
+    const rate = 48_000;
+    const decoder = new OfflineAudioContext(1, rate, rate);
+    // the voice, without the silence around it
+    const voices = await Promise.all(
+      scenes.map(async (_, i) => {
+        const full = await decoder.decodeAudioData(await (await fetch(`work/${i}.wav`)).arrayBuffer());
+        const d = full.getChannelData(0);
+        let a = 0;
+        let b = d.length - 1;
+        while (a < b && Math.abs(d[a]) < 0.01) a++;
+        while (b > a && Math.abs(d[b]) < 0.01) b--;
+        a = Math.max(0, a - 1200);
+        b = Math.min(d.length, b + 2400);
+        const cut = decoder.createBuffer(1, b - a, full.sampleRate);
+        cut.copyToChannel(d.slice(a, b), 0);
+        return cut;
+      }),
+    );
+    let start = 0;
+    const timeline = scenes.map((s, i) => {
+      const seconds = Math.max(s.min ?? 1.1, voices[i].duration + 0.08 + (s.tail ?? 0));
+      const entry = { ...s, start, seconds, voiceSeconds: voices[i].duration };
+      start += seconds;
+      return entry;
+    });
+    const total = start;
+
+    const clips = {};
+    for (const s of timeline.filter((s) => s.clip)) {
+      const times = await (await fetch(`clips/${s.clip}/times.json`)).json();
+      clips[s.clip] = { times };
+    }
+    let shown = null;
+    let key = "";
+    const draw = async (t) => {
+      const scene = [...timeline].reverse().find((s) => t >= s.start) ?? timeline[0];
+      const local = t - scene.start;
+      const k = Math.min(1, local / scene.seconds);
+      g.save();
+      // every cut starts a little close up and settles
+      if (!scene.big) {
+        const settle = 1 + 0.07 * Math.max(0, 1 - local / 0.22) ** 3;
+        g.translate(540, 960);
+        g.scale(settle, settle);
+        g.translate(-540, -960);
+      }
+      // the hook hits: each of its shots starts close up and snaps out
+      if (scene.big) {
+        const punch = 1 + 0.35 * Math.max(0, 1 - local / 0.35) ** 3;
+        g.translate(540, 960);
+        g.scale(punch, punch);
+        g.translate(-540, -960);
+      }
+      if (scene.clip) {
+        const clip = clips[scene.clip];
+        const time = (scene.from ?? 0) + local;
+        let i = 0;
+        while (i + 1 < clip.times.length && clip.times[i + 1] <= time) i++;
+        if (key !== scene.clip + i) {
+          key = scene.clip + i;
+          shown = await createImageBitmap(await (await fetch(`clips/${scene.clip}/${i}.jpg`)).blob());
+        }
+        if (scene.full) {
+          const grow = 1.04 + 0.1 * k;
+          g.drawImage(shown, 540 - 540 * grow, 960 - 960 * grow, W * grow, H * grow);
+        } else {
+          sky("#22304a", "#10182c");
+          rays(540, 700, t, "rgba(255,255,255,.05)");
+          phone(shown, local);
+        }
+      } else {
+        // a slow push in
+        g.translate(540, 860);
+        g.scale(1 + 0.05 * k, 1 + 0.05 * k);
+        g.translate(-540, -860);
+        ART[scene.art](local, k, scene, logo);
+      }
+      g.restore();
+      const shade = g.createLinearGradient(0, 1330, 0, H);
+      shade.addColorStop(0, "rgba(0,0,0,0)");
+      shade.addColorStop(0.35, "rgba(0,0,0,.45)");
+      shade.addColorStop(1, "rgba(0,0,0,.6)");
+      g.fillStyle = shade;
+      g.fillRect(0, 1330, W, H - 1330);
+      if (scene.big) headline(scene.big, local);
+      else caption(scene, local);
+      sticker(scene, local);
+      g.fillStyle = "#ffd93d";
+      g.fillRect(0, 0, (W * t) / total, 10);
+      // a quick flash between scenes
+      if (scene.start > 0 && local < 0.12) {
+        g.fillStyle = `rgba(255,255,255,${0.6 * (1 - local / 0.12)})`;
+        g.fillRect(0, 0, W, H);
+      }
+    };
+
+    if (stills) {
+      const cols = 7;
+      const sheet = document.createElement("canvas");
+      sheet.width = cols * 360;
+      sheet.height = Math.ceil(timeline.length / cols) * 640;
+      for (let i = 0; i < timeline.length; i++) {
+        await draw(timeline[i].start + timeline[i].seconds * 0.8);
+        sheet.getContext("2d").drawImage(canvas, (i % cols) * 360, Math.floor(i / cols) * 640, 360, 640);
+      }
+      const blob = await new Promise((r) => sheet.toBlob(r, "image/png"));
+      return { data: await base64(blob), seconds: total };
+    }
+
+    // voice, effects and quiet music, mixed ahead
+    const mix = new OfflineAudioContext(2, Math.ceil(rate * (total + 0.3)), rate);
+    const { buildGraph, playBar, barNotes, BAR_SECONDS } = window.Game;
+    const bed = mix.createGain();
+    bed.gain.value = 0.3;
+    bed.connect(mix.destination);
+    const graph = buildGraph(mix, bed);
+    graph.out.gain.value = 1;
+    for (let i = 0; i * BAR_SECONDS < total; i++) playBar(mix, graph, barNotes(7, 40 + i), i * BAR_SECONDS);
+    timeline.forEach((s, i) => {
+      let peak = 0;
+      for (const v of voices[i].getChannelData(0)) peak = Math.max(peak, Math.abs(v));
+      const src = mix.createBufferSource();
+      const loud = mix.createGain();
+      src.buffer = voices[i];
+      loud.gain.value = 0.85 / peak;
+      src.connect(loud).connect(mix.destination);
+      src.start(s.start + 0.05);
+      if (i > 0) SFX.whoosh(mix, mix.destination, s.start - 0.05);
+      if (s.sfx) SFX[s.sfx](mix, mix.destination, s.start);
+    });
+    const song = await mix.startRendering();
+    const sound = new AudioContext({ sampleRate: rate });
+    const track = sound.createMediaStreamDestination();
+    const player = sound.createBufferSource();
+    player.buffer = song;
+    player.connect(track);
+    const stream = canvas.captureStream(30);
+    stream.addTrack(track.stream.getAudioTracks()[0]);
+    const recorder = new MediaRecorder(stream, { mimeType: "video/mp4;codecs=avc1.640028,mp4a.40.2", videoBitsPerSecond: bitrate, audioBitsPerSecond: 128_000 });
+    const parts = [];
+    recorder.ondataavailable = (e) => parts.push(e.data);
+    await draw(0);
+    recorder.start(1000);
+    player.start();
+    const t0 = performance.now();
+    for (let t = 0; t < total; t = (performance.now() - t0) / 1000) {
+      await draw(t);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    await new Promise((r) => {
+      recorder.onstop = r;
+      recorder.stop();
+    });
+    return { data: await base64(new Blob(parts, { type: "video/mp4" })), seconds: total };
+  };
+})();
