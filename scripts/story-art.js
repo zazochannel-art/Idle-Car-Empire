@@ -616,21 +616,67 @@
     },
   };
 
-  /** The line in capitals near the bottom, the last row in yellow. */
-  const caption = (words, t) => {
+  /** The line near the bottom: each word appears as it is said, the current one yellow and popping.
+   *  The voice is cut into words by their length, which is close enough within one short line. */
+  const caption = (scene, t) => {
+    const words = scene.say.split(" ");
+    const weight = (w) => w.length + 1 + (/[,:]$/.test(w) ? 3 : /[.!?…]$/.test(w) ? 5 : 0);
+    const total = words.reduce((n, w) => n + weight(w), 0);
     g.save();
-    g.font = '900 60px "Arial Black", "Segoe UI Black", sans-serif';
-    const rows = [""];
-    for (const w of words.split(" ")) {
-      const next = (rows[rows.length - 1] + " " + w).trim();
-      if (g.measureText(next).width > 880 && rows[rows.length - 1]) rows.push(w);
-      else rows[rows.length - 1] = next;
+    g.font = '900 66px "Arial Black", "Segoe UI Black", sans-serif';
+    g.textBaseline = "middle";
+    g.textAlign = "left";
+    const space = g.measureText(" ").width * 1.7;
+    const rows = [{ items: [], width: 0 }];
+    let before = 0;
+    for (const word of words) {
+      const width = g.measureText(word).width;
+      let row = rows[rows.length - 1];
+      if (row.items.length && row.width + space + width > 900) rows.push((row = { items: [], width: 0 }));
+      const at = row.items.length ? row.width + space : 0;
+      row.items.push({ word, x: at, width, start: 0.05 + (scene.voiceSeconds * 0.96 * before) / total });
+      row.width = at + width;
+      before += weight(word);
     }
-    const s = 0.92 + 0.08 * pop(t, 0, 0.22);
-    g.translate(540, 1530);
+    const top = 1510 - ((rows.length - 1) * 84) / 2;
+    let now = -1;
+    for (const row of rows) for (const it of row.items) if (t >= it.start) now = Math.max(now, it.start);
+    rows.forEach((row, r) => {
+      const left = 540 - row.width / 2;
+      for (const it of row.items) {
+        if (t < it.start) continue;
+        const current = it.start === now;
+        const k = Math.min(1, (t - it.start) / 0.14);
+        const pop = current ? 1 + 0.28 * (1 - k) ** 2 : 1;
+        g.save();
+        g.translate(left + it.x + it.width / 2, top + r * 84);
+        g.scale(pop, pop);
+        g.lineJoin = "round";
+        g.lineWidth = 17;
+        g.strokeStyle = INK;
+        g.strokeText(it.word, -it.width / 2, 0);
+        g.fillStyle = current ? "#ffd93d" : "#fff";
+        g.fillText(it.word, -it.width / 2, 0);
+        g.restore();
+      }
+    });
+    g.restore();
+  };
+
+  const EMOJI = { showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
+  /** A sticker that bounces in at the top right, out of the way of the app's buttons. */
+  const sticker = (scene, t) => {
+    const emoji = scene.emoji ?? EMOJI[scene.art];
+    if (!emoji || t < 0.12) return;
+    g.save();
+    g.translate(880, 270);
+    const s = pop(t, 0.12, 0.3);
     g.scale(s, s);
-    const top = -(rows.length - 1) * 42;
-    rows.forEach((row, i) => text(row, 0, top + i * 84, 60, i === rows.length - 1 ? "#ffd93d" : "#fff", { width: 17 }));
+    g.rotate(Math.sin(t * 5) * 0.12);
+    g.font = '190px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(emoji, 0, 0);
     g.restore();
   };
 
@@ -675,6 +721,22 @@
     src.start(at);
   };
   const SFX = {
+    whoosh: (a, d, t) => {
+      const buf = a.createBuffer(1, Math.ceil(a.sampleRate * 0.25), a.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / data.length);
+      const src = a.createBufferSource();
+      const band = a.createBiquadFilter();
+      const v = a.createGain();
+      band.type = "bandpass";
+      band.Q.value = 1.2;
+      band.frequency.setValueAtTime(500, t);
+      band.frequency.exponentialRampToValueAtTime(3200, t + 0.22);
+      v.gain.value = 0.35;
+      src.buffer = buf;
+      src.connect(band).connect(v).connect(d);
+      src.start(t);
+    },
     boom: (a, d, t) => {
       tone(a, d, t, { from: 160, to: 35, dur: 0.55, gain: 0.8 });
       noise(a, d, t, 0.4, 0.5);
@@ -721,8 +783,8 @@
     );
     let start = 0;
     const timeline = scenes.map((s, i) => {
-      const seconds = Math.max(s.min ?? 1.5, voices[i].duration + 0.12 + (s.tail ?? 0));
-      const entry = { ...s, start, seconds };
+      const seconds = Math.max(s.min ?? 1.1, voices[i].duration + 0.08 + (s.tail ?? 0));
+      const entry = { ...s, start, seconds, voiceSeconds: voices[i].duration };
       start += seconds;
       return entry;
     });
@@ -740,6 +802,13 @@
       const local = t - scene.start;
       const k = Math.min(1, local / scene.seconds);
       g.save();
+      // every cut starts a little close up and settles
+      if (!scene.big) {
+        const settle = 1 + 0.07 * Math.max(0, 1 - local / 0.22) ** 3;
+        g.translate(540, 960);
+        g.scale(settle, settle);
+        g.translate(-540, -960);
+      }
       // the hook hits: each of its shots starts close up and snaps out
       if (scene.big) {
         const punch = 1 + 0.35 * Math.max(0, 1 - local / 0.35) ** 3;
@@ -779,7 +848,10 @@
       g.fillStyle = shade;
       g.fillRect(0, 1330, W, H - 1330);
       if (scene.big) headline(scene.big, local);
-      else caption(scene.say, local);
+      else caption(scene, local);
+      sticker(scene, local);
+      g.fillStyle = "#ffd93d";
+      g.fillRect(0, 0, (W * t) / total, 10);
       // a quick flash between scenes
       if (scene.start > 0 && local < 0.12) {
         g.fillStyle = `rgba(255,255,255,${0.6 * (1 - local / 0.12)})`;
@@ -804,7 +876,7 @@
     const mix = new OfflineAudioContext(2, Math.ceil(rate * (total + 0.3)), rate);
     const { buildGraph, playBar, barNotes, BAR_SECONDS } = window.Game;
     const bed = mix.createGain();
-    bed.gain.value = 0.22;
+    bed.gain.value = 0.3;
     bed.connect(mix.destination);
     const graph = buildGraph(mix, bed);
     graph.out.gain.value = 1;
@@ -818,6 +890,7 @@
       loud.gain.value = 0.85 / peak;
       src.connect(loud).connect(mix.destination);
       src.start(s.start + 0.05);
+      if (i > 0) SFX.whoosh(mix, mix.destination, s.start - 0.05);
       if (s.sfx) SFX[s.sfx](mix, mix.destination, s.start);
     });
     const song = await mix.startRendering();

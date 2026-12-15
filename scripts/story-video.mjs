@@ -38,7 +38,6 @@ const SCENES = [
   { art: "crash", big: ["ИЗ ЭТОГО", "ХЛАМА…"], bigEn: ["FROM THIS", "JUNK…"], say: "Из этого хлама", en: "From this pile of junk", sfx: "boom", min: 1.4 },
   { clip: "growth/now", full: true, big: ["…ВЫРОС", "АВТОЗАВОД?!"], bigEn: ["…CAME A", "CAR FACTORY?!"], say: "вырос целый автозавод?!", en: "came a whole car factory?!", sfx: "boom", min: 1.8 },
   { art: "showroom", say: "Всё началось с того, что новая машина стоит как квартира.", en: "It all started when a new car cost as much as a house." },
-  { art: "dream", say: "А тебе хочется такую, чтобы все обзавидовались.", en: "And you want one that makes all your friends jealous." },
   { art: "dealer", say: "Ты идёшь в автосалон,", en: "So you walk into a car dealer," },
   { art: "price", say: "смотришь на ценник,", en: "look at the price tag," },
   { art: "wallet", say: "потом в свой кошелёк,", en: "then into your wallet," },
@@ -51,10 +50,10 @@ const SCENES = [
   { art: "factoryPrice", say: "Но завод стоит ещё дороже.", en: "But a factory costs even more." },
   { art: "code", say: "Тогда ты садишься за компьютер и строишь завод в игре.", en: "So you sit down at your computer and build one in a game." },
   { art: "empty", say: "Сначала там пустое поле.", en: "At first it's just an empty field." },
-  { clip: "winter/summer", say: "Потом появляются дороги, цеха и грузовики.", en: "Then come the roads, the plants and the trucks." },
-  { clip: "tour/tour", from: 5, say: "Конвейер, который выпускает машину за машиной.", en: "An assembly line that rolls out car after car." },
-  { clip: "race/follow", from: 8, say: "Гонки, чтобы проверить, чья быстрее.", en: "Races to see whose car is faster." },
-  { clip: "offline/back", from: 4.6, say: "И завод, который зарабатывает, пока ты спишь.", en: "And a factory that earns money while you sleep." },
+  { clip: "winter/summer", emoji: "🌆", say: "Потом появляются дороги, цеха и грузовики.", en: "Then come the roads, the plants and the trucks." },
+  { clip: "tour/tour", emoji: "🏭", from: 5, say: "Конвейер, который выпускает машину за машиной.", en: "An assembly line that rolls out car after car." },
+  { clip: "race/follow", emoji: "🏁", from: 8, say: "Гонки, чтобы проверить, чья быстрее.", en: "Races to see whose car is faster." },
+  { clip: "offline/back", emoji: "💰", from: 4.6, say: "И завод, который зарабатывает, пока ты спишь.", en: "And a factory that earns money while you sleep." },
   { art: "bike", say: "Настоящей машины у тебя всё ещё нет.", en: "You still don't have a real car." },
   { art: "logo", say: "Зато ты создал игру Idle Car Empire!", en: "But you made a game: Idle Car Empire!", voice: "Зато ты создал игру Айдл Кар Эмпайр!", sfx: "fanfare", tail: 0.4 },
   { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
@@ -66,7 +65,7 @@ async function speak() {
   const tts = await st.loadTextToSpeech(join(TTS, "model", "onnx"));
   const style = st.loadVoiceStyle([join(TTS, "model", "voice_styles", VOICE + ".json")]);
   for (const [i, scene] of SCENES.entries()) {
-    const { wav, duration } = await tts.call(scene.voice ?? scene.say, STORY_LANG, style, 16, 1.18);
+    const { wav, duration } = await tts.call(scene.voice ?? scene.say, STORY_LANG, style, 16, 1.25);
     st.writeWavFile(join(WORK, i + ".wav"), wav.slice(0, Math.floor(tts.sampleRate * duration[0])), tts.sampleRate);
   }
 }
