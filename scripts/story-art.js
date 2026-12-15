@@ -799,6 +799,12 @@
       disc(240, 1310, 26, flash ? "#fff" : "#6f98bd", 6);
       if (flash) shape([[240, 1230], [262, 1290], [320, 1310], [262, 1330], [240, 1390], [218, 1330], [160, 1310], [218, 1290]], "#fff6b0", 4);
     },
+    invite(t) {
+      sky("#ffd36b", "#ff9f55");
+      rays(540, 760, t, "rgba(255,255,255,.25)");
+      hero(420, 1480, 1.05, t * 2, { mood: "happy", arms: "wave" });
+      at(860, 1000 + Math.sin(t * 6) * 22, pop(t, 0.2), 0, () => shape([[-60, -130], [60, -130], [60, -20], [130, -20], [0, 110], [-130, -20], [-60, -20]], "#31b36b"));
+    },
     laugh(t) {
       sky("#ffd36b", "#ff9f55");
       rays(540, 700, t, "rgba(255,255,255,.22)");
@@ -880,7 +886,7 @@
     g.restore();
   };
 
-  const EMOJI = { night: "😴", clock: "⏰", morning: "😲", zeros: "🤑", ceo: "💼", tiny: "😢", ceoVsYou: "😏", ceoWorried: "😰", laugh: "😂", showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
+  const EMOJI = { invite: "👉", night: "😴", clock: "⏰", morning: "😲", zeros: "🤑", ceo: "💼", tiny: "😢", ceoVsYou: "😏", ceoWorried: "😰", laugh: "😂", showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
   /** A sticker that bounces in at the top right, out of the way of the app's buttons. */
   const sticker = (scene, t) => {
     const emoji = scene.emoji ?? EMOJI[scene.art];

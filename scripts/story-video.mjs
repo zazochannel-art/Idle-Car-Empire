@@ -18,7 +18,7 @@ const WORK = join(ROOT, "e2e-results", "story");
 const CLIPS = join(ROOT, "e2e-results", "store-screens", "video");
 // (not LANG: the shell already sets that)
 const STORY_LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
-/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed). */
+/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed), invite (come and play). */
 const STORY = process.env.STORY || "junk";
 const TAG = STORY === "junk" ? "" : STORY + "-";
 /** M1 to M5 and F1 to F5 are the model's voices. */
@@ -78,6 +78,19 @@ STORIES.sleep = [
   { art: "dream", say: "Лучшая работа на свете: спишь, а деньги идут.", en: "The best job ever: you sleep and the money keeps coming.", sfx: "ding" },
   { art: "logo", say: "Это Idle Car Empire, завод, который работает без тебя!", en: "This is Idle Car Empire, the factory that works without you!", voice: "Это Айдл Кар Эмпайр, завод, который работает без тебя!", sfx: "fanfare", tail: 0.4 },
   { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
+];
+
+// a call to install the game and play it
+STORIES.invite = [
+  { art: "invite", big: ["ТЫ ЕЩЁ", "НЕ ИГРАЕШЬ?!"], bigEn: ["YOU'RE NOT", "PLAYING YET?!"], say: "Ты ещё не играешь?", en: "You're not playing yet?", sfx: "boom", min: 1.4 },
+  { clip: "growth/now", from: 2, full: true, big: ["ПОСТРОЙ", "СВОЙ ЗАВОД!"], bigEn: ["BUILD YOUR", "OWN FACTORY!"], say: "Построй свой автозавод!", en: "Build your own car factory!", sfx: "boom", min: 1.6 },
+  { clip: "tour/tour", emoji: "🏭", from: 5, say: "Idle Car Empire, бесплатная игра про автозавод.", en: "Idle Car Empire is a free car factory game.", voice: "Айдл Кар Эмпайр, бесплатная игра про автозавод." },
+  { clip: "winter/summer", emoji: "🚚", say: "Строй цеха, дороги и грузовики.", en: "Build plants, roads and trucks." },
+  { clip: "race/follow", emoji: "🏁", from: 8, say: "Устраивай гонки на своих машинах.", en: "Race the cars you build." },
+  { clip: "rival/story", emoji: "😏", from: 0.3, say: "Обгони богатого конкурента Отто.", en: "Beat the rich rival, Otto." },
+  { clip: "offline/back", emoji: "💰", from: 4.6, say: "Завод зарабатывает, даже когда ты спишь.", en: "Your factory earns even while you sleep.", sfx: "coins" },
+  { art: "logo", say: "Установи игру прямо сейчас!", en: "Install the game right now!", sfx: "fanfare", tail: 0.3 },
+  { art: "play", say: "Бесплатно в Google Play. Напиши в комментариях свой уровень!", en: "Free on Google Play. Tell us your level in the comments!", voice: "Бесплатно в Гугл Плей. Напиши в комментариях свой уровень!", tail: 1.8 },
 ];
 
 // the CEO who laughed at a tiny factory
