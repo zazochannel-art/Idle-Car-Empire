@@ -137,7 +137,7 @@
       shape([[60, -714], [235, -692], [216, -666], [70, -679]], "#e56f12");
       line([[-150, -696], [-135, -660], [-118, -692]], "#4a2c1d", 16);
       // eyes
-      const blink = (t + 0.7) % 2.6 < 0.12;
+      const blink = (t + 0.7) % 2.6 < 0.12 || mood === "sleep";
       const wide = mood === "shock" ? 1.35 : 1;
       for (const side of [-1, 1]) {
         const ex = side * 66;
@@ -277,6 +277,81 @@
       box(-95, -h / 2 + 16, 190, 44, 22, "#14151f", 4);
     });
   };
+
+  // ---- Otto Kaiser, a rich CEO in a grey suit with a monocle, feet at (0, 0)
+  const boss = (x, y, s, t, { mood = "laugh", point = false } = {}) =>
+    at(x, y - (mood === "laugh" ? Math.abs(Math.sin(t * 9)) * 14 : 0), s, 0, () => {
+      limb([[-50, -200], [-55, -40]], "#3b3f4a", 66);
+      limb([[50, -200], [55, -40]], "#3b3f4a", 66);
+      box(-125, -55, 115, 55, 26, "#16161e");
+      box(10, -55, 115, 55, 26, "#16161e");
+      const arms = point
+        ? [[[-125, -430], [-180, -340], [-150, -250]], [[125, -430], [235, -480], [340, -540]]]
+        : [[[-125, -430], [-185, -330], [-60, -270]], [[125, -430], [185, -330], [60, -270]]];
+      for (const a of arms) limb(a, "#4a4f5e", 60);
+      for (const a of arms) disc(a[2][0], a[2][1], 36, "#f2b98f");
+      box(-170, -490, 340, 310, 100, "#4a4f5e");
+      shape([[-55, -490], [55, -490], [0, -350]], "#fff", 6);
+      shape([[0, -480], [-24, -410], [0, -330], [24, -410]], "#e8333f", 6);
+      disc(-185, -640, 32, "#f2b98f");
+      disc(185, -640, 32, "#f2b98f");
+      g.beginPath();
+      g.ellipse(0, -650, 185, 170, 0, 0, Math.PI * 2);
+      outline("#f7c49b");
+      disc(-150, -765, 38, "#c4c9d4", 7);
+      disc(150, -765, 38, "#c4c9d4", 7);
+      for (const side of [-1, 1]) {
+        if (mood === "laugh") {
+          g.beginPath();
+          g.arc(side * 68, -645, 34, Math.PI * 1.1, Math.PI * 1.9);
+          g.lineWidth = 12;
+          g.strokeStyle = INK;
+          g.lineCap = "round";
+          g.stroke();
+        } else {
+          g.beginPath();
+          g.ellipse(side * 68, -655, 44, 52, 0, 0, Math.PI * 2);
+          outline("#fff", 7);
+          disc(side * 68, -650, 11, INK, 0.01);
+        }
+        const up = mood === "laugh" ? 0 : -16;
+        line([[side * 68 - 40, -722 + up], [side * 68 + 40, -722 + up + (mood === "laugh" ? 0 : side * -8)]], "#8f94a3", 16);
+      }
+      disc(68, -655, 58, "rgba(200,235,255,.35)", 9);
+      line([[124, -630], [150, -520], [120, -440]], "#c9a227", 6);
+      line([[-4, -615], [-18, -575], [10, -570]], INK, 7);
+      g.beginPath();
+      g.ellipse(-50, -558, 66, 26, 0.3, 0, Math.PI * 2);
+      outline("#c4c9d4", 7);
+      g.beginPath();
+      g.ellipse(50, -558, 66, 26, -0.3, 0, Math.PI * 2);
+      outline("#c4c9d4", 7);
+      g.beginPath();
+      if (mood === "laugh") {
+        g.moveTo(-72, -528);
+        g.quadraticCurveTo(0, -430, 72, -528);
+        g.closePath();
+      } else g.ellipse(0, -508, 30, 40, 0, 0, Math.PI * 2);
+      outline("#8c2f39", 8);
+    });
+
+  const bill = (x, y, rot) =>
+    at(x, y, 1, rot, () => {
+      box(-85, -45, 170, 90, 12, "#6cc788", 7);
+      disc(0, 0, 26, "#4aa86a", 5);
+      text("$", 0, 2, 38, INK);
+    });
+  const factory = (x, y, s, wall, roof, t, windowColor = "#fff2a8") =>
+    at(x, y, s, 0, () => {
+      for (const cx of [-380, -250, 330]) {
+        box(cx, -620, 90, 620, 10, "#e8333f");
+        box(cx, -620, 90, 70, 4, "#fff", 7);
+        for (let i = 0; i < 3; i++) disc(cx + 45 + Math.sin(t * 2 + i) * 18, -700 - i * 70 - ((t * 25) % 70), 38 + i * 10, "rgba(255,255,255,.7)", 0.01);
+      }
+      shape([[-470, 0], [-470, -290], [-260, -420], [-260, -290], [-30, -420], [-30, -290], [200, -420], [200, -290], [470, -290], [470, 0]], wall);
+      box(-470, -300, 940, 40, 8, roof, 7);
+      for (let i = 0; i < 6; i++) box(-420 + i * 145, -200, 90, 110, 10, windowColor, 7);
+    });
 
   // ---- the scenes: t seconds in, k the part done
   const ART = {
@@ -588,6 +663,148 @@
       line([[x - 130, 1095], [x - 50, 1095]], INK, 24);
       limb([[x - 40, 1080], [x + 30, 1160], [x - 30 + Math.cos(t * 7) * 30, 1260 + Math.sin(t * 7) * 30]], "#3d4a6b", 40);
     },
+    night(t) {
+      sky("#0f1638", "#232b63");
+      for (const [x, y, d] of [[150, 300, 0], [330, 180, 0.5], [620, 260, 1], [940, 620, 1.5], [560, 120, 2], [200, 560, 2.5]]) {
+        const s = 10 + Math.abs(Math.sin((t + d) * 3)) * 12;
+        disc(x, y, s, "#fff6b0", 3);
+      }
+      disc(870, 600, 110, "#fff2a8");
+      disc(838, 572, 22, "#f0dc84", 4);
+      disc(905, 640, 15, "#f0dc84", 4);
+      floor(1330, "#2b2450");
+      box(40, 880, 80, 460, 20, "#6b4423");
+      box(40, 1180, 980, 160, 24, "#8a5a2b");
+      box(80, 1010, 900, 190, 40, "#e9eef5");
+      box(200, 920, 240, 120, 48, "#fff");
+      g.save();
+      g.translate(640, 972);
+      g.rotate(-Math.PI / 2);
+      hero(0, 0, 0.55, t, { mood: "sleep" });
+      g.restore();
+      box(400, 930, 340, 185, 50, "#e8333f");
+      line([[490, 950], [490, 1095]], "#c92735", 14);
+      line([[580, 950], [580, 1095]], "#c92735", 14);
+      for (let i = 0; i < 3; i++) {
+        const p = (t * 0.7 + i / 3) % 1;
+        g.globalAlpha = Math.sin(Math.PI * p);
+        text("Z", 340 + p * 230, 830 - p * 330, 50 + p * 80, "#fff", { width: 10 });
+      }
+      g.globalAlpha = 1;
+    },
+    clock(t) {
+      sky("#2f6fd6", "#12306b");
+      rays(540, 760, t, "rgba(255,255,255,.08)");
+      at(540, 760, pop(t), 0, () => {
+        disc(0, 0, 390, "#fff", 14);
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          line([[Math.sin(a) * 320, -Math.cos(a) * 320], [Math.sin(a) * 362, -Math.cos(a) * 362]], INK, 14);
+        }
+        const h = t * 1.3;
+        const m = t * 15.6;
+        line([[0, 0], [Math.sin(h) * 190, -Math.cos(h) * 190]], INK, 26);
+        line([[0, 0], [Math.sin(m) * 290, -Math.cos(m) * 290]], "#e8333f", 16);
+        disc(0, 0, 26, INK);
+      });
+      text(words.hours, 540, 1270, 150, "#ffd93d", { width: 22 });
+    },
+    morning(t, k, scene) {
+      sky("#ffe29a", "#ffb066");
+      rays(540, 520, t, "rgba(255,255,255,.28)");
+      disc(540, 480, 190, "#fff6a0", 9);
+      hero(540, 1580, 1.05, t, { mood: "shock", arms: "hold" });
+      at(540, 1255, pop(t, 0.3), 0, () => {
+        box(-125, -150, 250, 300, 34, "#14151f", 10);
+        box(-104, -128, 208, 256, 18, "#2a2f45");
+        text(scene.label ?? "$617M", 0, -30, 48, "#ffd93d");
+        text("+", 0, 50, 70, "#6cc788");
+      });
+    },
+    zeros(t) {
+      sky("#2e8b57", "#16603a");
+      rays(540, 800, t, "rgba(255,255,255,.08)");
+      for (let i = 0; i < 16; i++) {
+        const x = 90 + ((i * 197) % 900);
+        const y = ((t * (320 + (i % 4) * 90) + i * 190) % 2100) - 160;
+        if (i % 3) bill(x, y, t * 2.5 + i);
+        else coin(x, y, 60, t * 4 + i);
+      }
+      hero(540, 1560, 1.0, t * 2, { mood: "happy", arms: "up" });
+    },
+    ceoVsYou(t) {
+      sky("#e3e9f5", "#bcc8e0");
+      box(520, 700, 520, 780, 12, "#6f7f9f");
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) box(560 + c * 150, 750 + r * 135, 110, 90, 8, (r + c) % 3 ? "#fff2a8" : "#bfe6ff", 6);
+      floor(1400, "#8a8f9c");
+      at(120, 1400, 1, 0, () => {
+        box(-110, -150, 220, 150, 10, "#7fb2e8");
+        box(55, -250, 40, 110, 6, "#e8333f");
+        box(-80, -100, 50, 60, 8, "#fff2a8", 6);
+        for (let i = 0; i < 2; i++) disc(75 + Math.sin(t * 3 + i) * 10, -290 - i * 40 - ((t * 20) % 40), 22 + i * 6, "rgba(255,255,255,.8)", 0.01);
+      });
+      hero(310, 1400, 0.5, t, { mood: "sad" });
+      g.save();
+      g.translate(800, 0);
+      g.scale(-1, 1);
+      boss(0, 1400, 0.78, t, { point: true });
+      g.restore();
+      at(330, 880, 0.95 + Math.abs(Math.sin(t * 9)) * 0.12, -0.12, () => text(words.haha, 0, 0, 78, "#e8333f", { stroke: "#fff", width: 16 }));
+    },
+    ceo(t) {
+      sky("#cfd8e6", "#eef2f8");
+      factory(540, 1400, 1.1, "#7a869c", "#5b6680", t, "#bfe6ff");
+      box(190, 360, 700, 120, 16, "#22304a");
+      text("KAISER WERKE", 540, 420, 76, "#ffd93d");
+      floor(1400, "#8a8f9c");
+      boss(540, 1500, 0.95, t, { mood: "laugh" });
+    },
+    tiny(t) {
+      sky("#dfe6f2", "#c3cde3");
+      floor(1400, "#8a8f9c");
+      at(650, 1400, 1.25, 0, () => {
+        box(-110, -150, 220, 150, 10, "#7fb2e8");
+        box(55, -250, 40, 110, 6, "#e8333f");
+        box(-80, -100, 50, 60, 8, "#fff2a8", 6);
+        for (let i = 0; i < 2; i++) disc(75 + Math.sin(t * 3 + i) * 10, -290 - i * 40 - ((t * 20) % 40), 22 + i * 6, "rgba(255,255,255,.8)", 0.01);
+      });
+      hero(270, 1400, 0.85, t, { mood: "sad" });
+      [[420, 480, 0.2, -0.15], [600, 330, 0.7, 0.1], [700, 640, 1.2, -0.05]].forEach(([x, y, d, r]) => {
+        at(x, y, pop(t, d), r, () => text(words.haha, 0, 0, 66, "#e8333f", { stroke: "#fff", width: 14 }));
+      });
+    },
+    ceoWorried(t) {
+      sky("#cfd8e6", "#eef2f8");
+      factory(540, 1400, 1.1, "#7a869c", "#5b6680", t, "#bfe6ff");
+      floor(1400, "#8a8f9c");
+      boss(600, 1450, 0.95, t, { mood: "worried" });
+      for (const [x, y, d] of [[330, 760, 0], [850, 700, 0.4], [880, 900, 0.8]]) {
+        const p = (t * 1.4 + d) % 1;
+        at(x, y + p * 90, 1, 0, () => {
+          g.beginPath();
+          g.moveTo(0, -40);
+          g.quadraticCurveTo(34, 5, 0, 30);
+          g.quadraticCurveTo(-34, 5, 0, -40);
+          outline("#7fd0ff", 6);
+        });
+      }
+      // a spy in the bush with a camera
+      disc(140, 1330, 130, "#3f9b4a");
+      shape([[60, 1190], [220, 1190], [195, 1120], [85, 1120]], "#3b3f4a");
+      box(40, 1175, 200, 26, 10, "#3b3f4a");
+      disc(140, 1240, 62, "#f7c49b");
+      box(70, 1215, 140, 40, 14, INK, 5);
+      const flash = Math.sin(t * 8) > 0.6;
+      box(180, 1270, 120, 80, 14, "#aab1c0");
+      disc(240, 1310, 26, flash ? "#fff" : "#6f98bd", 6);
+      if (flash) shape([[240, 1230], [262, 1290], [320, 1310], [262, 1330], [240, 1390], [218, 1330], [160, 1310], [218, 1290]], "#fff6b0", 4);
+    },
+    laugh(t) {
+      sky("#ffd36b", "#ff9f55");
+      rays(540, 700, t, "rgba(255,255,255,.22)");
+      at(450, 380, 1 + Math.abs(Math.sin(t * 8)) * 0.1, Math.sin(t * 4) * 0.05, () => text(words.haha, 0, 0, 100, "#fff", { width: 20 }));
+      hero(540, 1520, 1.05, t * 2, { mood: "happy", arms: "up" });
+    },
     logo(t, k, scene, logo) {
       sky("#2f6fd6", "#0a0e1e");
       rays(540, 640, t, "rgba(255,255,255,.08)");
@@ -663,11 +880,11 @@
     g.restore();
   };
 
-  const EMOJI = { showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
+  const EMOJI = { night: "😴", clock: "⏰", morning: "😲", zeros: "🤑", ceo: "💼", tiny: "😢", ceoVsYou: "😏", ceoWorried: "😰", laugh: "😂", showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
   /** A sticker that bounces in at the top right, out of the way of the app's buttons. */
   const sticker = (scene, t) => {
     const emoji = scene.emoji ?? EMOJI[scene.art];
-    if (!emoji || t < 0.12) return;
+    if (!emoji || scene.big || t < 0.12) return;
     g.save();
     g.translate(880, 270);
     const s = pop(t, 0.12, 0.3);
@@ -847,6 +1064,14 @@
       shade.addColorStop(1, "rgba(0,0,0,.6)");
       g.fillStyle = shade;
       g.fillRect(0, 1330, W, H - 1330);
+      if (scene.big && scene.clip) {
+        const top = g.createLinearGradient(0, 0, 0, 520);
+        top.addColorStop(0, "rgba(0,0,0,.78)");
+        top.addColorStop(0.7, "rgba(0,0,0,.5)");
+        top.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = top;
+        g.fillRect(0, 0, W, 520);
+      }
       if (scene.big) headline(scene.big, local);
       else caption(scene, local);
       sticker(scene, local);

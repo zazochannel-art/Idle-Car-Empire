@@ -4,6 +4,7 @@
 // the Supertonic model (see TTS below) and the music is the game's own.
 //   node scripts/story-video.mjs            writes e2e-results/story/idle-car-empire-story-ru.mp4
 //   STORY_LANG=en node scripts/story-video.mjs      the English one, -en.mp4
+//   STORY=sleep|rival node scripts/story-video.mjs  the other stories, idle-car-empire-story-<name>-<lang>.mp4
 //   STILLS=1 node scripts/story-video.mjs   only e2e-results/story/stills-ru.png, one picture per scene
 // CHROMIUM_PATH: a Chrome or Edge on this machine.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -17,6 +18,9 @@ const WORK = join(ROOT, "e2e-results", "story");
 const CLIPS = join(ROOT, "e2e-results", "store-screens", "video");
 // (not LANG: the shell already sets that)
 const STORY_LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
+/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed). */
+const STORY = process.env.STORY || "junk";
+const TAG = STORY === "junk" ? "" : STORY + "-";
 /** M1 to M5 and F1 to F5 are the model's voices. */
 const VOICE = process.env.VOICE || "M1";
 /** Supertonic 3 (huggingface.co/Supertone/supertonic-3, OpenRAIL-M: say that the voice is AI) in
@@ -26,14 +30,15 @@ const TTS = join(ROOT, "e2e-results", "tts");
 
 /** The words drawn inside the pictures. */
 const WORDS = {
-  ru: { dealer: "АВТОСАЛОН", canteen: "СТОЛОВАЯ", menu: ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"], total: "ИТОГО: 8$", garage: "ГАРАЖ ДЕДА", stool: "ТАБУРЕТКА", wheels: "КОЛЁСА", motor: "МОТОР", metre: "м", bang: "БАХ!", download: "СКАЧАТЬ" },
-  en: { dealer: "CAR DEALER", canteen: "CANTEEN", menu: ["Soup ........ $3", "Burger ...... $4", "Juice ....... $1"], total: "TOTAL: $8", garage: "GRANDPA'S GARAGE", stool: "STOOL", wheels: "WHEELS", motor: "MOTOR", metre: "m", bang: "BOOM!", download: "DOWNLOAD" },
+  ru: { dealer: "АВТОСАЛОН", canteen: "СТОЛОВАЯ", menu: ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"], total: "ИТОГО: 8$", hours: "8 ЧАСОВ", haha: "ХА-ХА-ХА!", garage: "ГАРАЖ ДЕДА", stool: "ТАБУРЕТКА", wheels: "КОЛЁСА", motor: "МОТОР", metre: "м", bang: "БАХ!", download: "СКАЧАТЬ" },
+  en: { dealer: "CAR DEALER", canteen: "CANTEEN", menu: ["Soup ........ $3", "Burger ...... $4", "Juice ....... $1"], total: "TOTAL: $8", hours: "8 HOURS", haha: "HA-HA-HA!", garage: "GRANDPA'S GARAGE", stool: "STOOL", wheels: "WHEELS", motor: "MOTOR", metre: "m", bang: "BOOM!", download: "DOWNLOAD" },
 };
 
 /** `big` is a headline shown instead of the caption, `full` fills the screen with the clip.
  *  `say` is what the voice reads and the caption shows; `voice` replaces it where the voice would
  *  mispronounce. `clip` is filmed gameplay shown on a phone, from `from` seconds. */
-const SCENES = [
+const STORIES = {};
+STORIES.junk = [
   // the hook: the crash, then what came out of it, both with a headline that reads with the sound off
   { art: "crash", big: ["ИЗ ЭТОГО", "ХЛАМА…"], bigEn: ["FROM THIS", "JUNK…"], say: "Из этого хлама", en: "From this pile of junk", sfx: "boom", min: 1.4 },
   { clip: "growth/now", full: true, big: ["…ВЫРОС", "АВТОЗАВОД?!"], bigEn: ["…CAME A", "CAR FACTORY?!"], say: "вырос целый автозавод?!", en: "came a whole car factory?!", sfx: "boom", min: 1.8 },
@@ -57,7 +62,42 @@ const SCENES = [
   { art: "bike", say: "Настоящей машины у тебя всё ещё нет.", en: "You still don't have a real car." },
   { art: "logo", say: "Зато ты создал игру Idle Car Empire!", en: "But you made a game: Idle Car Empire!", voice: "Зато ты создал игру Айдл Кар Эмпайр!", sfx: "fanfare", tail: 0.4 },
   { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
-].map((s) => (STORY_LANG === "en" ? { ...s, say: s.en, voice: undefined, big: s.bigEn } : s));
+];
+
+// the factory that works while you sleep
+STORIES.sleep = [
+  { art: "night", big: ["8 ЧАСОВ", "СНА…"], bigEn: ["8 HOURS", "OF SLEEP…"], say: "Восемь часов сна", en: "Eight hours of sleep", sfx: "boom", min: 1.4 },
+  { clip: "offline/back", from: 4.6, full: true, big: ["…И $617 МЛН", "НА СЧЁТУ?!"], bigEn: ["…AND $617M", "IN THE BANK?!"], say: "и шестьсот семнадцать миллионов на счёте?!", en: "and six hundred seventeen million in the bank?!", sfx: "coins", min: 1.9 },
+  { art: "night", say: "Вечером ты закрываешь игру и ложишься спать.", en: "In the evening you close the game and go to bed." },
+  { art: "clock", say: "Часы тикают, а тебе снятся сны.", en: "The clock ticks while you dream." },
+  { clip: "tour/tour", emoji: "🏭", from: 5, say: "А завод в это время не спит.", en: "Meanwhile, your factory never sleeps." },
+  { clip: "winter/night", emoji: "🌙", say: "Конвейер гудит, грузовики едут, машины продаются.", en: "The line hums, the trucks roll, the cars sell." },
+  { art: "morning", label: "$617M", say: "Утром ты берёшь телефон…", en: "In the morning you pick up your phone…" },
+  { clip: "offline/back", emoji: "💰", from: 4.6, say: "и видишь шестьсот семнадцать миллионов долларов.", en: "and see six hundred seventeen million dollars.", sfx: "coins" },
+  { art: "zeros", say: "Ты пересчитываешь нули три раза.", en: "You count the zeros three times." },
+  { art: "dream", say: "Лучшая работа на свете: спишь, а деньги идут.", en: "The best job ever: you sleep and the money keeps coming.", sfx: "ding" },
+  { art: "logo", say: "Это Idle Car Empire, завод, который работает без тебя!", en: "This is Idle Car Empire, the factory that works without you!", voice: "Это Айдл Кар Эмпайр, завод, который работает без тебя!", sfx: "fanfare", tail: 0.4 },
+  { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
+];
+
+// the CEO who laughed at a tiny factory
+STORIES.rival = [
+  { art: "ceoVsYou", big: ["ОН СМЕЯЛСЯ", "НАД ЗАВОДОМ…"], bigEn: ["HE LAUGHED", "AT MY FACTORY…"], say: "Он смеялся над заводом", en: "He laughed at my factory", sfx: "boom", min: 1.4 },
+  { clip: "rival/line", from: 0.3, full: true, big: ["…А ПОТОМ", "ЭТО!"], bigEn: ["…THEN", "THIS!"], say: "а потом увидел вот это!", en: "then he saw this!", sfx: "boom", min: 1.8 },
+  { art: "ceo", say: "Директор Отто Кайзер богат, и у него огромный завод.", en: "CEO Otto Kaiser is rich, and he owns a huge factory." },
+  { clip: "rival/story", from: 0.3, emoji: "💬", say: "Он пишет тебе: двадцать пять машин? Мило.", en: "He writes to you: 25 cars? Cute." },
+  { art: "tiny", say: "Твой завод крошечный, и Отто хохочет.", en: "Your factory is tiny, and Otto is roaring with laughter." },
+  { art: "idea", say: "Но ты не обижаешься. Ты строишь!", en: "But you don't get upset. You build!", sfx: "ding" },
+  { clip: "research/lab", emoji: "🔬", from: 2, say: "Изучаешь новые технологии,", en: "You research new technology," },
+  { clip: "rival/story", emoji: "😒", from: 4, say: "и Отто уже пишет: ладно, ты компания.", en: "and soon Otto writes: fine, you are a company." },
+  { clip: "rival/story", emoji: "😨", from: 7, say: "Потом ему докладывают: тысяча долларов в секунду.", en: "Then he hears: a thousand dollars a second." },
+  { art: "ceoWorried", say: "И он отправляет шпиона сфотографировать твой завод!", en: "And he sends a spy to photograph your factory!" },
+  { art: "laugh", say: "Теперь смеёшься ты!", en: "Now you are the one laughing!", sfx: "fanfare" },
+  { art: "logo", say: "Сможешь обогнать Отто? Idle Car Empire!", en: "Can you beat Otto? Idle Car Empire!", voice: "Сможешь обогнать Отто? Айдл Кар Эмпайр!", sfx: "fanfare", tail: 0.4 },
+  { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
+];
+
+const SCENES = STORIES[STORY].map((s) => (STORY_LANG === "en" ? { ...s, say: s.en, voice: undefined, big: s.bigEn } : s));
 
 /** Each line as a WAV file, read by the Supertonic voice model. */
 async function speak() {
@@ -100,7 +140,7 @@ const result = await page.evaluate(
   async ({ scenes, words, stills, bitrate }) => window.makeStory(scenes, { words, stills, bitrate }),
   { scenes: SCENES, words: WORDS[STORY_LANG], stills: !!process.env.STILLS, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000 },
 );
-const name = process.env.STILLS ? `stills-${STORY_LANG}.png` : `idle-car-empire-story-${STORY_LANG}.mp4`;
+const name = process.env.STILLS ? `stills-${TAG}${STORY_LANG}.png` : `idle-car-empire-story-${TAG}${STORY_LANG}.mp4`;
 writeFileSync(join(WORK, name), Buffer.from(result.data, "base64"));
 console.log(`story: ${name} written, ${result.seconds.toFixed(1)} s`);
 await browser.close();
