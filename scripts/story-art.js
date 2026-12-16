@@ -692,7 +692,7 @@
       }
       g.globalAlpha = 1;
     },
-    clock(t) {
+    clock(t, k, scene) {
       sky("#2f6fd6", "#12306b");
       rays(540, 760, t, "rgba(255,255,255,.08)");
       at(540, 760, pop(t), 0, () => {
@@ -707,7 +707,7 @@
         line([[0, 0], [Math.sin(m) * 290, -Math.cos(m) * 290]], "#e8333f", 16);
         disc(0, 0, 26, INK);
       });
-      text(words.hours, 540, 1270, 150, "#ffd93d", { width: 22 });
+      text(scene.label ?? words.hours, 540, 1270, 150, "#ffd93d", { width: 22 });
     },
     morning(t, k, scene) {
       sky("#ffe29a", "#ffb066");
@@ -805,6 +805,106 @@
       hero(420, 1480, 1.05, t * 2, { mood: "happy", arms: "wave" });
       at(860, 1000 + Math.sin(t * 6) * 22, pop(t, 0.2), 0, () => shape([[-60, -130], [60, -130], [60, -20], [130, -20], [0, 110], [-130, -20], [-60, -20]], "#31b36b"));
     },
+    phonebed(t) {
+      sky("#0f1638", "#232b63");
+      for (const [x, y, d] of [[140, 420, 0], [320, 250, 0.7], [780, 330, 1.4], [930, 560, 2.1]]) disc(x, y, 9 + Math.abs(Math.sin((t + d) * 3)) * 10, "#fff6b0", 3);
+      box(70, 640, 940, 900, 60, "#6b4423");
+      box(160, 720, 760, 420, 110, "#fff");
+      hero(540, 1500, 1.0, t, { mood: "shock", arms: "hold", legs: false });
+      box(100, 1270, 880, 700, 80, "#e8333f");
+      line([[170, 1340], [910, 1340]], "#c92735", 18);
+      const glow = g.createRadialGradient(540, 1150, 40, 540, 1050, 430);
+      glow.addColorStop(0, "rgba(150,210,255,.55)");
+      glow.addColorStop(1, "rgba(150,210,255,0)");
+      g.fillStyle = glow;
+      g.fillRect(100, 650, 880, 900);
+      at(540, 1200, 1, Math.sin(t * 9) * 0.04, () => {
+        box(-110, -80, 220, 160, 26, "#14151f", 10);
+        text("$", 0, 0, 90, "#6cc788");
+      });
+      for (const side of [-1, 1]) disc(540 + side * 108, 1225 + Math.sin(t * 18 + side) * 8, 40, "#f2b98f");
+    },
+    mom(t) {
+      sky("#2a2148", "#40305f");
+      box(220, 380, 640, 1100, 16, "#ffe9a8");
+      floor(1420, "#2b2450");
+      at(540, 1440 + Math.abs(Math.sin(t * 11)) * -16, 1, 0, () => {
+        // robe
+        shape([[-150, -430], [150, -430], [240, 0], [-240, 0]], "#f27ab0");
+        line([[0, -400], [0, -20]], "#d85c95", 14);
+        limb([[-130, -400], [-250, -300], [-130, -210]], "#f27ab0", 66);
+        disc(-130, -210, 38, "#f7c49b");
+        // the arm with the slipper
+        const swing = Math.sin(t * 13) * 50;
+        limb([[130, -400], [290, -500], [300 + swing, -690]], "#f27ab0", 66);
+        at(320 + swing * 1.2, -760, 1, 0.5 + swing / 120, () => {
+          box(-60, -120, 120, 230, 60, "#4f8fe0");
+          box(-64, -30, 128, 62, 30, "#ffd93d", 7);
+        });
+        disc(300 + swing, -690, 40, "#f7c49b");
+        // head with curlers
+        g.beginPath();
+        g.ellipse(0, -610, 180, 175, 0, 0, Math.PI * 2);
+        outline("#f7c49b");
+        g.beginPath();
+        g.ellipse(0, -700, 185, 105, 0, Math.PI, Math.PI * 2);
+        outline("#8a4b2a");
+        for (const x of [-140, -50, 50, 140]) box(x - 42, -840 + Math.abs(x) * 0.35, 84, 62, 30, "#7fd0ff", 7);
+        for (const side of [-1, 1]) {
+          disc(side * 66, -610, 42, "#fff", 7);
+          disc(side * 66, -605, 13, INK, 0.01);
+          line([[side * 20, -650], [side * 120, -700]], INK, 18);
+        }
+        g.beginPath();
+        g.ellipse(0, -505, 62, 50 + Math.abs(Math.sin(t * 15)) * 16, 0, 0, Math.PI * 2);
+        outline("#8c2f39", 8);
+      });
+    },
+    slipper(t) {
+      sky("#0f1638", "#232b63");
+      box(70, 700, 940, 900, 60, "#6b4423");
+      const hit = t > 0.55;
+      if (hit) {
+        rays(420, 900, t * 3, "rgba(255,217,61,.35)");
+        at(420, 900, pop(t, 0.55, 0.2), t, () => shape(Array.from({ length: 24 }, (_, i) => { const r = i % 2 ? 150 : 320; const a = (i / 24) * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; }), "#ffd93d"));
+      }
+      hero(420, 1500 + (hit ? 40 : 0), 1.0, t, { mood: hit ? "sad" : "shock", arms: hit ? "up" : "down", legs: false });
+      box(100, 1300, 880, 700, 80, "#e8333f");
+      const k = Math.min(1, t / 0.55);
+      const x = hit ? 600 + (t - 0.55) * 260 : 1250 - 660 * k;
+      const y = hit ? 760 - (t - 0.55) * 120 : 500 + 330 * k;
+      at(x, y, 1.5, t * 14, () => {
+        box(-60, -120, 120, 230, 60, "#4f8fe0");
+        box(-64, -30, 128, 62, 30, "#ffd93d", 7);
+      });
+      if (hit) at(690, 420, pop(t, 0.55, 0.25), 0.12, () => text(words.bang, 0, 0, 170, "#fff", { width: 30 }));
+    },
+    desk(t, k, scene) {
+      sky("#cfe4ff", "#eef5ff");
+      box(90, 360, 330, 330, 16, "#9fd0ff");
+      line([[255, 360], [255, 690]], "#fff", 14);
+      line([[90, 525], [420, 525]], "#fff", 14);
+      const asleep = !scene.awake;
+      g.save();
+      g.translate(330, 1210);
+      g.rotate(asleep ? -0.32 : 0);
+      hero(0, asleep ? 310 : 210, 0.82, t, { mood: asleep ? "sleep" : "happy", arms: asleep ? "down" : "up", legs: false });
+      g.restore();
+      g.save();
+      g.translate(830, 0);
+      g.scale(-1, 1);
+      boss(0, 1420, 0.82, t, { mood: "worried", point: asleep });
+      g.restore();
+      box(40, 1200, 620, 70, 20, "#b5763a");
+      box(80, 1270, 540, 330, 16, "#8a5a2b");
+      box(450, 1110, 90, 90, 14, "#fff");
+      if (asleep) for (let i = 0; i < 3; i++) {
+        const p = (t * 0.8 + i / 3) % 1;
+        g.globalAlpha = Math.sin(Math.PI * p);
+        text("Z", 180 - p * 60, 780 - p * 250, 60 + p * 60, "#3a4a8a", { stroke: "#fff", width: 10 });
+      }
+      g.globalAlpha = 1;
+    },
     laugh(t) {
       sky("#ffd36b", "#ff9f55");
       rays(540, 700, t, "rgba(255,255,255,.22)");
@@ -886,7 +986,7 @@
     g.restore();
   };
 
-  const EMOJI = { invite: "👉", night: "😴", clock: "⏰", morning: "😲", zeros: "🤑", ceo: "💼", tiny: "😢", ceoVsYou: "😏", ceoWorried: "😰", laugh: "😂", showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
+  const EMOJI = { phonebed: "📱", mom: "😡", desk: "💼", invite: "👉", night: "😴", clock: "⏰", morning: "😲", zeros: "🤑", ceo: "💼", tiny: "😢", ceoVsYou: "😏", ceoWorried: "😰", laugh: "😂", showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
   /** A sticker that bounces in at the top right, out of the way of the app's buttons. */
   const sticker = (scene, t) => {
     const emoji = scene.emoji ?? EMOJI[scene.art];

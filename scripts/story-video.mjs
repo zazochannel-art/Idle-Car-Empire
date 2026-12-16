@@ -18,7 +18,7 @@ const WORK = join(ROOT, "e2e-results", "story");
 const CLIPS = join(ROOT, "e2e-results", "store-screens", "video");
 // (not LANG: the shell already sets that)
 const STORY_LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
-/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed), invite (come and play). */
+/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed), invite (come and play), funny (one more upgrade). */
 const STORY = process.env.STORY || "junk";
 const TAG = STORY === "junk" ? "" : STORY + "-";
 /** M1 to M5 and F1 to F5 are the model's voices. */
@@ -78,6 +78,21 @@ STORIES.sleep = [
   { art: "dream", say: "Лучшая работа на свете: спишь, а деньги идут.", en: "The best job ever: you sleep and the money keeps coming.", sfx: "ding" },
   { art: "logo", say: "Это Idle Car Empire, завод, который работает без тебя!", en: "This is Idle Car Empire, the factory that works without you!", voice: "Это Айдл Кар Эмпайр, завод, который работает без тебя!", sfx: "fanfare", tail: 0.4 },
   { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
+];
+
+// "one more upgrade and then bed"
+STORIES.funny = [
+  { art: "phonebed", big: ["«ЕЩЁ ОДИН", "АПГРЕЙД…»"], bigEn: ["“ONE MORE", "UPGRADE…”"], say: "Ещё один апгрейд, и спать.", en: "One more upgrade, then I sleep.", sfx: "ding", min: 1.8 },
+  { clip: "research/lab", emoji: "🔬", from: 2, say: "Апгрейд куплен. Ладно, ещё один.", en: "Upgrade bought. Okay, just one more.", sfx: "coins" },
+  { art: "clock", label: "3:00", say: "Три часа ночи.", en: "It's three in the morning." },
+  { clip: "tour/tour", emoji: "👀", from: 5, say: "Но конвейер сам себя не проверит!", en: "But the assembly line won't watch itself!" },
+  { art: "mom", say: "Мама кричит: ты ещё не спишь?!", en: "Mom yells: are you still awake?!", sfx: "boom" },
+  { art: "phonebed", say: "Мам, у меня производство!", en: "Mom, I have a factory to run!" },
+  { art: "slipper", say: "И тут прилетает тапок.", en: "And then comes the slipper.", sfx: "crash", min: 2 },
+  { art: "desk", say: "Утром начальник спрашивает: почему ты спишь на работе?", en: "Next morning your boss asks: why are you sleeping at work?" },
+  { art: "desk", awake: true, emoji: "😎", say: "А ты ему: у меня ночная смена на моём заводе!", en: "And you say: I work night shifts at my own factory!", sfx: "fanfare" },
+  { art: "logo", say: "Idle Car Empire. Осторожно, затягивает!", en: "Idle Car Empire. Warning: very addictive!", voice: "Айдл Кар Эмпайр. Осторожно, затягивает!", tail: 0.3 },
+  { art: "play", say: "Бесплатно в Google Play. Тапок в комплект не входит.", en: "Free on Google Play. Slipper not included.", voice: "Бесплатно в Гугл Плей. Тапок в комплект не входит.", tail: 1.6 },
 ];
 
 // a call to install the game and play it
