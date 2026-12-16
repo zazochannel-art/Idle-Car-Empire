@@ -18,7 +18,7 @@ const WORK = join(ROOT, "e2e-results", "story");
 const CLIPS = join(ROOT, "e2e-results", "store-screens", "video");
 // (not LANG: the shell already sets that)
 const STORY_LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
-/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed), invite (come and play), funny (one more upgrade), date (her or the factory). */
+/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed), invite (come and play), funny (one more upgrade), date (her or the factory), city (the 3D island that grows). */
 const STORY = process.env.STORY || "junk";
 const TAG = STORY === "junk" ? "" : STORY + "-";
 /** M1 to M5 and F1 to F5 are the model's voices. */
@@ -30,8 +30,8 @@ const TTS = join(ROOT, "e2e-results", "tts");
 
 /** The words drawn inside the pictures. */
 const WORDS = {
-  ru: { dealer: "АВТОСАЛОН", canteen: "СТОЛОВАЯ", menu: ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"], total: "ИТОГО: 8$", hours: "8 ЧАСОВ", haha: "ХА-ХА-ХА!", garage: "ГАРАЖ ДЕДА", stool: "ТАБУРЕТКА", wheels: "КОЛЁСА", motor: "МОТОР", metre: "м", bang: "БАХ!", download: "СКАЧАТЬ", splash: "ПЛЮХ!" },
-  en: { dealer: "CAR DEALER", canteen: "CANTEEN", menu: ["Soup ........ $3", "Burger ...... $4", "Juice ....... $1"], total: "TOTAL: $8", hours: "8 HOURS", haha: "HA-HA-HA!", garage: "GRANDPA'S GARAGE", stool: "STOOL", wheels: "WHEELS", motor: "MOTOR", metre: "m", bang: "BOOM!", download: "DOWNLOAD", splash: "SPLASH!" },
+  ru: { dealer: "АВТОСАЛОН", canteen: "СТОЛОВАЯ", menu: ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"], total: "ИТОГО: 8$", hours: "8 ЧАСОВ", haha: "ХА-ХА-ХА!", garage: "ГАРАЖ ДЕДА", stool: "ТАБУРЕТКА", wheels: "КОЛЁСА", motor: "МОТОР", metre: "м", bang: "БАХ!", download: "СКАЧАТЬ", splash: "ПЛЮХ!", level: "УРОВЕНЬ", locale: "ru-RU" },
+  en: { dealer: "CAR DEALER", canteen: "CANTEEN", menu: ["Soup ........ $3", "Burger ...... $4", "Juice ....... $1"], total: "TOTAL: $8", hours: "8 HOURS", haha: "HA-HA-HA!", garage: "GRANDPA'S GARAGE", stool: "STOOL", wheels: "WHEELS", motor: "MOTOR", metre: "m", bang: "BOOM!", download: "DOWNLOAD", splash: "SPLASH!", level: "LEVEL", locale: "en-US" },
 };
 
 /** `big` is a headline shown instead of the caption, `full` fills the screen with the clip.
@@ -94,6 +94,19 @@ STORIES.funny = [
   { art: "logo", say: "Idle Car Empire. Осторожно, затягивает!", en: "Idle Car Empire. Warning: very addictive!", voice: "Айдл Кар Эмпайр. Осторожно, затягивает!", tail: 0.3 },
   { art: "play", say: "Бесплатно в Google Play. Тапок в комплект не входит.", en: "Free on Google Play. Slipper not included.", voice: "Бесплатно в Гугл Плей. Тапок в комплект не входит.", tail: 1.6 },
 ];
+
+// from a garage to an empire, as a 3D miniature (scripts/story-world.js); the game's own pictures
+// come in before the end, so nobody takes the miniature for the game
+STORIES.city = [
+  { world: 5, built: true, swoop: true, night: [0.75, 0.75], big: ["ОТ $0 ДО", "$1 000 000 000"], bigEn: ["FROM $0 TO", "$1,000,000,000"], say: "От нуля до миллиарда!", en: "From zero to a billion!", sfx: "boom", min: 2 },
+  { world: 1, cut: true, money: [0, 250], level: [1, 3], say: "Всё начинается с маленького гаража.", en: "It all starts in a tiny garage.", sfx: "pops", min: 2.2 },
+  { world: 2, money: [250, 12_000], level: [3, 12], say: "Первый конвейер. Первые деньги.", en: "First assembly line. First money.", sfx: "coins", min: 2.2 },
+  { world: 3, money: [12_000, 480_000], level: [12, 27], say: "Цех! Ещё цех! И ещё один!", en: "A plant! Another! And another!", sfx: "pops", min: 2.6 },
+  { world: 4, money: [480_000, 25_000_000], level: [27, 58], say: "Грузовики, порт и корабли по всему миру.", en: "Trucks, a port, ships around the world.", sfx: "coins", min: 2.8 },
+  { world: 5, night: [0, 1], money: [25_000_000, 1_000_000_000], level: [58, 99], say: "Ночь. А твоя империя не спит. Миллиард!", en: "Night falls. Your empire never sleeps. A billion!", sfx: "fanfare", min: 3.4 },
+  { clip: "tour/tour", full: true, from: 5, say: "А вот так ты строишь это в игре.", en: "And this is how you build it in the game." },
+  { world: 6, night: [1, 1], end: true, say: "Idle Car Empire. Бесплатно в Google Play.", en: "Idle Car Empire. Free on Google Play.", voice: "Айдл Кар Эмпайр. Бесплатно в Гугл Плей.", sfx: "fanfare", tail: 1.8 },
+].map((s) => ({ look: "world", ...s }));
 
 // a date, and a factory that will not wait
 STORIES.date = [
@@ -164,7 +177,9 @@ const music = await build({
 
 mkdirSync(WORK, { recursive: true });
 await speak();
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required"] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
+const usesWorld = SCENES.some((s) => s.world);
+const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
 await ctx.route("https://story.test/**", (route) => {
@@ -178,6 +193,7 @@ const page = await ctx.newPage();
 page.on("pageerror", (e) => console.log("page error: " + e.message));
 await page.goto("https://story.test/");
 await page.addScriptTag({ content: music.outputFiles[0].text });
+if (world) await page.addScriptTag({ content: world.outputFiles[0].text });
 await page.addScriptTag({ path: join(ROOT, "scripts", "story-art.js") });
 const result = await page.evaluate(
   async ({ scenes, words, stills, bitrate }) => window.makeStory(scenes, { words, stills, bitrate }),

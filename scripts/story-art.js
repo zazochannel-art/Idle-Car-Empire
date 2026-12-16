@@ -1106,6 +1106,111 @@
     g.restore();
   };
 
+  // ---- the 3D look: a glass money counter on top, the words in a dark pill
+  const FACE = 'Bahnschrift, "Segoe UI", sans-serif';
+  const panel = (x, y, w, h, r, fill) => {
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.fillStyle = fill;
+    g.fill();
+  };
+  const label = (s, x, y, px, fill, align = "center") => {
+    g.font = `700 ${px}px ${FACE}`;
+    g.textAlign = align;
+    g.textBaseline = "middle";
+    g.fillStyle = fill;
+    g.fillText(s, x, y);
+  };
+  const pill = (scene, t) => {
+    g.save();
+    g.font = `700 68px ${FACE}`;
+    const space = 20;
+    const weight = (w) => w.length + 1 + (/[,:]$/.test(w) ? 3 : /[.!?…]$/.test(w) ? 5 : 0);
+    const said = scene.say.split(" ");
+    const total = said.reduce((n, w) => n + weight(w), 0);
+    const rows = [{ items: [], width: 0 }];
+    let before = 0;
+    for (const word of said) {
+      const width = g.measureText(word).width;
+      let row = rows[rows.length - 1];
+      if (row.items.length && row.width + space + width > 860) rows.push((row = { items: [], width: 0 }));
+      const x = row.items.length ? row.width + space : 0;
+      row.items.push({ word, x, width, start: (scene.voiceSeconds * 0.96 * before) / total });
+      row.width = x + width;
+      before += weight(word);
+    }
+    const top = 1500 - ((rows.length - 1) * 90) / 2;
+    const wide = Math.max(...rows.map((r) => r.width)) + 80;
+    panel(540 - wide / 2, top - 66, wide, rows.length * 90 + 42, 44, "rgba(12,16,34,.78)");
+    let now = 0;
+    for (const row of rows) for (const it of row.items) if (t >= it.start) now = Math.max(now, it.start);
+    rows.forEach((row, r) => {
+      for (const it of row.items) {
+        const x = 540 - row.width / 2 + it.x;
+        const y = top + r * 90;
+        if (it.start === now) panel(x - 10, y - 42, it.width + 20, 84, 20, "#ffd93d");
+        label(it.word, x, y + 3, 68, it.start === now ? "#141830" : t >= it.start ? "#fff" : "rgba(255,255,255,.35)", "left");
+      }
+    });
+    g.restore();
+  };
+  const sum = (n) => "$" + Math.round(n).toLocaleString(words.locale);
+  /** The counter climbs from the last stage's total to this one's. */
+  const hud = (scene, t) => {
+    const k = Math.min(1, t / Math.min(1.8, scene.seconds * 0.8));
+    const [from, to] = scene.money;
+    const value = from <= 0 ? to * k ** 3 : from * (to / from) ** k;
+    g.save();
+    g.shadowColor = "rgba(0,0,0,.25)";
+    g.shadowBlur = 30;
+    g.shadowOffsetY = 10;
+    panel(110, 130, 860, 170, 85, "rgba(255,255,255,.95)");
+    g.shadowColor = "transparent";
+    g.beginPath();
+    g.arc(198, 215, 58, 0, Math.PI * 2);
+    g.fillStyle = "#ffcf2e";
+    g.fill();
+    label("$", 198, 219, 74, "#8a5800");
+    const shown = sum(value);
+    g.font = `700 104px ${FACE}`;
+    label(shown, 585, 220, Math.min(104, (104 * 650) / g.measureText(shown).width), "#141830");
+    const level = Math.round(scene.level[0] + (scene.level[1] - scene.level[0]) * k);
+    panel(330, 322, 420, 74, 37, "rgba(12,16,34,.78)");
+    panel(338, 330, Math.max(58, 404 * (level / 99)), 58, 29, "#31b36b");
+    label(words.level + " " + level, 540, 361, 44, "#fff");
+    g.restore();
+  };
+  const title = (rows, t) => {
+    g.save();
+    const s = 1 + 0.3 * Math.max(0, 1 - t / 0.25) ** 2;
+    g.translate(540, 300);
+    g.scale(s, s);
+    rows.forEach((row, i) => {
+      g.font = `700 ${i ? 130 : 96}px ${FACE}`;
+      const px = Math.min(i ? 130 : 96, ((i ? 130 : 96) * 960) / g.measureText(row).width);
+      g.shadowColor = "rgba(0,0,0,.55)";
+      g.shadowBlur = 24;
+      g.shadowOffsetY = 8;
+      label(row, 0, i * 135, px, i ? "#ffd93d" : "#fff");
+    });
+    g.restore();
+  };
+  /** The last shot: the logo and the button over the whole island. */
+  const card = (t, logo) => {
+    const w = 620 * pop(t, 0.1, 0.45);
+    g.drawImage(logo, 540 - w / 2, 420 - (w * logo.height) / logo.width / 2, w, (w * logo.height) / logo.width);
+    const s = pop(t, 0.5) * (1 + Math.sin(t * 7) * 0.025);
+    g.save();
+    g.translate(540, 1230);
+    g.scale(s, s);
+    g.shadowColor = "rgba(0,0,0,.35)";
+    g.shadowBlur = 26;
+    panel(-390, -92, 780, 184, 92, "#31b36b");
+    g.shadowColor = "transparent";
+    label("▶  " + words.download, 0, 6, words.download.length > 7 ? 80 : 92, "#fff");
+    g.restore();
+  };
+
   const EMOJI = { date: "🌹", askface: "💕", think: "🤔", week: "📞", phonebed: "📱", mom: "😡", desk: "💼", invite: "👉", night: "😴", clock: "⏰", morning: "😲", zeros: "🤑", ceo: "💼", tiny: "😢", ceoVsYou: "😏", ceoWorried: "😰", laugh: "😂", showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
   /** A sticker that bounces in at the top right, out of the way of the app's buttons. */
   const sticker = (scene, t) => {
@@ -1240,26 +1345,48 @@
     }
     let shown = null;
     let key = "";
+    const world = timeline.some((s) => s.world) ? window.World.make(W, H) : null;
+    const shot = (s, local) => world.render({ stage: s.world, local: s.built ? local + 3 : local, night: s.night ? Math.min(1, s.night[0] + (s.night[1] - s.night[0]) * (local / 1.4)) : 0, clock: s.start + local, swoop: !!s.swoop && !(local < 0), money: !s.end && !s.swoop });
+    // the 3D frames are too slow to draw while recording: draw them ahead
+    const FPS = 30;
+    if (world && !stills)
+      for (const s of timeline.filter((s) => s.world)) {
+        s.frames = [];
+        for (let f = 0; f <= Math.ceil(s.seconds * FPS); f++) {
+          const picture = shot(s, f / FPS);
+          s.frames.push(await new Promise((r) => picture.toBlob(r, "image/jpeg", 0.92)));
+        }
+      }
     const draw = async (t) => {
       const scene = [...timeline].reverse().find((s) => t >= s.start) ?? timeline[0];
       const local = t - scene.start;
       const k = Math.min(1, local / scene.seconds);
       g.save();
       // every cut starts a little close up and settles
-      if (!scene.big) {
+      if (!scene.big && !scene.world) {
         const settle = 1 + 0.07 * Math.max(0, 1 - local / 0.22) ** 3;
         g.translate(540, 960);
         g.scale(settle, settle);
         g.translate(-540, -960);
       }
       // the hook hits: each of its shots starts close up and snaps out
-      if (scene.big) {
+      if (scene.big && !scene.world) {
         const punch = 1 + 0.35 * Math.max(0, 1 - local / 0.35) ** 3;
         g.translate(540, 960);
         g.scale(punch, punch);
         g.translate(-540, -960);
       }
-      if (scene.clip) {
+      if (scene.world) {
+        if (!scene.frames) g.drawImage(shot(scene, local), 0, 0);
+        else {
+          const i = Math.min(scene.frames.length - 1, Math.floor(local * FPS));
+          if (key !== scene.start + ":" + i) {
+            key = scene.start + ":" + i;
+            shown = await createImageBitmap(scene.frames[i]);
+          }
+          g.drawImage(shown, 0, 0);
+        }
+      } else if (scene.clip) {
         const clip = clips[scene.clip];
         const time = (scene.from ?? 0) + local;
         let i = 0;
@@ -1289,7 +1416,7 @@
       shade.addColorStop(0.35, "rgba(0,0,0,.45)");
       shade.addColorStop(1, "rgba(0,0,0,.6)");
       g.fillStyle = shade;
-      g.fillRect(0, 1330, W, H - 1330);
+      if (!scene.look) g.fillRect(0, 1330, W, H - 1330);
       if (scene.big && scene.clip) {
         const top = g.createLinearGradient(0, 0, 0, 520);
         top.addColorStop(0, "rgba(0,0,0,.78)");
@@ -1298,13 +1425,18 @@
         g.fillStyle = top;
         g.fillRect(0, 0, W, 520);
       }
-      if (scene.big) headline(scene.big, local);
+      if (scene.look) {
+        if (scene.big) title(scene.big, local);
+        else if (scene.money) hud(scene, local);
+        if (scene.end) card(local, logo);
+        if (!scene.big) pill(scene, local);
+      } else if (scene.big) headline(scene.big, local);
       else caption(scene, local);
       sticker(scene, local);
       g.fillStyle = "#ffd93d";
       g.fillRect(0, 0, (W * t) / total, 10);
       // a quick flash between scenes
-      if (scene.start > 0 && local < 0.12) {
+      if (scene.start > 0 && local < 0.12 && !(scene.world && timeline[timeline.indexOf(scene) - 1].world && !scene.cut)) {
         g.fillStyle = `rgba(255,255,255,${0.6 * (1 - local / 0.12)})`;
         g.fillRect(0, 0, W, H);
       }
@@ -1341,7 +1473,7 @@
       loud.gain.value = 0.85 / peak;
       src.connect(loud).connect(mix.destination);
       src.start(s.start + 0.05);
-      if (i > 0) SFX.whoosh(mix, mix.destination, s.start - 0.05);
+      if (i > 0 && !(s.world && timeline[i - 1].world && !s.cut)) SFX.whoosh(mix, mix.destination, s.start - 0.05);
       if (s.sfx) SFX[s.sfx](mix, mix.destination, s.start);
     });
     const song = await mix.startRendering();
