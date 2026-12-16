@@ -18,7 +18,7 @@ const WORK = join(ROOT, "e2e-results", "story");
 const CLIPS = join(ROOT, "e2e-results", "store-screens", "video");
 // (not LANG: the shell already sets that)
 const STORY_LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
-/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed), invite (come and play), funny (one more upgrade). */
+/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed), invite (come and play), funny (one more upgrade), date (her or the factory). */
 const STORY = process.env.STORY || "junk";
 const TAG = STORY === "junk" ? "" : STORY + "-";
 /** M1 to M5 and F1 to F5 are the model's voices. */
@@ -30,8 +30,8 @@ const TTS = join(ROOT, "e2e-results", "tts");
 
 /** The words drawn inside the pictures. */
 const WORDS = {
-  ru: { dealer: "АВТОСАЛОН", canteen: "СТОЛОВАЯ", menu: ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"], total: "ИТОГО: 8$", hours: "8 ЧАСОВ", haha: "ХА-ХА-ХА!", garage: "ГАРАЖ ДЕДА", stool: "ТАБУРЕТКА", wheels: "КОЛЁСА", motor: "МОТОР", metre: "м", bang: "БАХ!", download: "СКАЧАТЬ" },
-  en: { dealer: "CAR DEALER", canteen: "CANTEEN", menu: ["Soup ........ $3", "Burger ...... $4", "Juice ....... $1"], total: "TOTAL: $8", hours: "8 HOURS", haha: "HA-HA-HA!", garage: "GRANDPA'S GARAGE", stool: "STOOL", wheels: "WHEELS", motor: "MOTOR", metre: "m", bang: "BOOM!", download: "DOWNLOAD" },
+  ru: { dealer: "АВТОСАЛОН", canteen: "СТОЛОВАЯ", menu: ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"], total: "ИТОГО: 8$", hours: "8 ЧАСОВ", haha: "ХА-ХА-ХА!", garage: "ГАРАЖ ДЕДА", stool: "ТАБУРЕТКА", wheels: "КОЛЁСА", motor: "МОТОР", metre: "м", bang: "БАХ!", download: "СКАЧАТЬ", splash: "ПЛЮХ!" },
+  en: { dealer: "CAR DEALER", canteen: "CANTEEN", menu: ["Soup ........ $3", "Burger ...... $4", "Juice ....... $1"], total: "TOTAL: $8", hours: "8 HOURS", haha: "HA-HA-HA!", garage: "GRANDPA'S GARAGE", stool: "STOOL", wheels: "WHEELS", motor: "MOTOR", metre: "m", bang: "BOOM!", download: "DOWNLOAD", splash: "SPLASH!" },
 };
 
 /** `big` is a headline shown instead of the caption, `full` fills the screen with the clip.
@@ -93,6 +93,21 @@ STORIES.funny = [
   { art: "desk", awake: true, emoji: "😎", say: "А ты ему: у меня ночная смена на моём заводе!", en: "And you say: I work night shifts at my own factory!", sfx: "fanfare" },
   { art: "logo", say: "Idle Car Empire. Осторожно, затягивает!", en: "Idle Car Empire. Warning: very addictive!", voice: "Айдл Кар Эмпайр. Осторожно, затягивает!", tail: 0.3 },
   { art: "play", say: "Бесплатно в Google Play. Тапок в комплект не входит.", en: "Free on Google Play. Slipper not included.", voice: "Бесплатно в Гугл Плей. Тапок в комплект не входит.", tail: 1.6 },
+];
+
+// a date, and a factory that will not wait
+STORIES.date = [
+  { art: "date", big: ["ОНА ИЛИ", "ЗАВОД?"], bigEn: ["HER OR THE", "FACTORY?"], say: "Первое свидание. Всё идёт отлично.", en: "First date. It's going great.", sfx: "ding", min: 1.8 },
+  { art: "askface", say: "Она спрашивает: о чём ты думаешь?", en: "She asks: what are you thinking about?" },
+  { art: "date", lie: true, emoji: "😇", say: "Только о тебе, любимая!", en: "Only about you, babe!" },
+  { clip: "tour/tour", emoji: "🏭", from: 5, say: "А сам думаешь: третья линия простаивает!", en: "But in your head: line three is idle!", sfx: "boom" },
+  { art: "askface", angry: true, emoji: "😡", say: "Опять телефон?! Или я, или твой завод!", en: "Phone again?! It's me or your factory!", sfx: "boom" },
+  { art: "think", say: "Ты думаешь. Очень долго думаешь.", en: "You think. You think really hard." },
+  { art: "splash", say: "И получаешь стакан воды в лицо.", en: "And you get a glass of water in the face.", sfx: "crash", min: 2 },
+  { art: "week", say: "Через неделю она звонит: как открыть вторую линию?", en: "A week later she calls: how do I open a second line?", sfx: "coins" },
+  { art: "date", phones: true, emoji: "😍", say: "Теперь у вас идеальные свидания.", en: "Now your dates are perfect." },
+  { art: "logo", say: "Idle Car Empire. Осторожно, заразно!", en: "Idle Car Empire. Warning: it's contagious!", voice: "Айдл Кар Эмпайр. Осторожно, заразно!", sfx: "fanfare", tail: 0.3 },
+  { art: "play", say: "Бесплатно в Google Play. Отметь того, кто вечно в телефоне!", en: "Free on Google Play. Tag someone who's always on their phone!", voice: "Бесплатно в Гугл Плей. Отметь того, кто вечно в телефоне!", tail: 1.6 },
 ];
 
 // a call to install the game and play it

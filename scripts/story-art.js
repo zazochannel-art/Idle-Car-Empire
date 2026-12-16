@@ -180,6 +180,66 @@
       }
     });
 
+  // ---- the hero's date: auburn hair with a bow and a purple dress, feet at (0, 0)
+  const girl = (x, y, s, t, { mood = "happy", arms = "down" } = {}) =>
+    at(x, y + Math.sin(t * 5 + 2) * 5, s, 0, () => {
+      g.beginPath();
+      g.ellipse(0, -565, 215, 245, 0, 0, Math.PI * 2);
+      outline("#9c3f1f");
+      const reach = {
+        down: [[[-95, -430], [-150, -330], [-120, -230]], [[95, -430], [150, -330], [120, -230]]],
+        hold: [[[-95, -430], [-160, -310], [-40, -300]], [[95, -430], [160, -310], [40, -300]]],
+        cross: [[[-95, -420], [-150, -300], [80, -330]], [[95, -420], [150, -300], [-80, -350]]],
+        throw: [[[-95, -430], [-200, -460], [-300, -520]], [[95, -430], [150, -330], [120, -230]]],
+      }[arms];
+      shape([[-105, -470], [105, -470], [185, -120], [-185, -120]], "#8e5bd6");
+      for (const a of reach) limb(a, "#f7c49b", 46);
+      for (const a of reach) disc(a[2][0], a[2][1], 32, "#f7c49b");
+      g.beginPath();
+      g.ellipse(0, -610, 160, 165, 0, 0, Math.PI * 2);
+      outline("#f7c49b");
+      g.beginPath();
+      g.ellipse(0, -690, 172, 105, 0, Math.PI * 0.95, Math.PI * 2.05);
+      g.quadraticCurveTo(40, -690, -163, -673);
+      outline("#9c3f1f");
+      shape([[105, -790], [185, -840], [190, -750]], "#ff5c9a", 8);
+      shape([[105, -790], [40, -850], [30, -760]], "#ff5c9a", 8);
+      disc(105, -790, 24, "#ff5c9a", 8);
+      const angry = mood === "angry";
+      for (const side of [-1, 1]) {
+        const ex = side * 62;
+        disc(ex, -600, 38, "#fff", 7);
+        disc(ex - side * 4, -596, mood === "shock" ? 10 : 17, INK, 0.01);
+        line([[ex + side * 26, -630], [ex + side * 52, -650]], INK, 7);
+        line(angry ? [[ex - 34, -668 - side * 20], [ex + 34, -668 + side * 20]] : [[ex - 32, -662], [ex + 32, -668]], "#5a2413", angry ? 16 : 11);
+        g.globalAlpha = 0.45;
+        g.fillStyle = "#ff6f8f";
+        g.beginPath();
+        g.arc(side * 108, -538, 26, 0, Math.PI * 2);
+        g.fill();
+        g.globalAlpha = 1;
+      }
+      g.beginPath();
+      if (mood === "happy") {
+        g.moveTo(-50, -525);
+        g.quadraticCurveTo(0, -468, 50, -525);
+        g.closePath();
+      } else g.ellipse(0, -498, angry ? 44 : 30, angry ? 30 + Math.abs(Math.sin(t * 14)) * 16 : 40, 0, 0, Math.PI * 2);
+      outline("#b02a4c", 8);
+    });
+  const handset = (x, y, rot = 0) =>
+    at(x, y, 1, rot, () => {
+      box(-70, -105, 140, 190, 24, "#14151f", 10);
+      text("$", 0, -10, 80, "#6cc788");
+    });
+  const heart = (x, y, r, color = "#ff5c7a") => {
+    g.beginPath();
+    g.moveTo(x, y + r);
+    g.bezierCurveTo(x - r * 1.9, y - r * 0.2, x - r * 0.9, y - r * 1.5, x, y - r * 0.5);
+    g.bezierCurveTo(x + r * 0.9, y - r * 1.5, x + r * 1.9, y - r * 0.2, x, y + r);
+    outline(color, 7);
+  };
+
   const wheel = (x, y, r, spin) => {
     disc(x, y, r, "#2c2c38");
     disc(x, y, r * 0.55, "#c9ced8", 7);
@@ -805,6 +865,66 @@
       hero(420, 1480, 1.05, t * 2, { mood: "happy", arms: "wave" });
       at(860, 1000 + Math.sin(t * 6) * 22, pop(t, 0.2), 0, () => shape([[-60, -130], [60, -130], [60, -20], [130, -20], [0, 110], [-130, -20], [-60, -20]], "#31b36b"));
     },
+    date(t, k, scene) {
+      sky("#4a1f3f", "#1d0f24");
+      for (const [x, y, d] of [[130, 640, 0], [950, 560, 1.3], [540, 500, 2.2]]) disc(x, y, 14 + Math.sin((t + d) * 4) * 4, "#ffd98a", 3);
+      hero(280, 1390, 0.82, t, { mood: scene.phones ? "happy" : scene.lie ? "idea" : "happy", arms: scene.lie ? "down" : "hold", legs: false });
+      girl(805, 1390, 0.82, t, { mood: "happy", arms: scene.phones ? "hold" : "down" });
+      if (!scene.lie) handset(280, 1140, -0.06);
+      if (scene.phones) {
+        handset(805, 1140, 0.06);
+        for (let i = 0; i < 4; i++) {
+          const p = (t * 0.45 + i / 4) % 1;
+          heart(540 + Math.sin(p * 7 + i) * 80, 900 - p * 500, 22 + p * 30);
+        }
+      }
+      box(40, 1190, 1000, 90, 30, "#fff");
+      box(70, 1275, 940, 700, 20, "#d8364a");
+      box(515, 1060, 50, 140, 10, "#fff2d0", 7);
+      g.beginPath();
+      g.ellipse(540, 1015, 24, 44 + Math.sin(t * 17) * 8, 0, 0, Math.PI * 2);
+      outline("#ffb02e", 6);
+    },
+    askface(t, k, scene) {
+      sky(scene.angry ? "#7c1f2c" : "#6a2a5c", "#1d0f24");
+      rays(540, 950, t, "rgba(255,255,255,.07)");
+      const shake = scene.angry ? Math.sin(t * 45) * 9 * Math.max(0, 1 - t) : 0;
+      girl(540 + shake, 1860, 1.45, t, { mood: scene.angry ? "angry" : "happy", arms: scene.angry ? "cross" : "down" });
+      if (!scene.angry) for (const [x, y, d] of [[170, 700, 0.1], [900, 640, 0.3], [950, 1000, 0.5]]) heart(x, y + Math.sin((t + d) * 4) * 14, 46 * pop(t, d));
+    },
+    think(t) {
+      sky("#24306a", "#0a0e1e");
+      rays(540, 950, t * 2, "rgba(255,255,255,.07)");
+      hero(540, 1800, 1.4, t, { mood: "focus", arms: "down", legs: false });
+      for (const [x, y, d] of [[180, 700, 0], [890, 620, 0.25], [520, 440, 0.5]]) at(x, y, pop(t, d), Math.sin(t * 3 + d * 9) * 0.2, () => text("?", 0, 0, 240, "#ffd93d", { width: 30 }));
+    },
+    splash(t) {
+      sky("#4a1f3f", "#1d0f24");
+      girl(930, 1460, 0.75, t, { mood: "angry", arms: "throw" });
+      hero(430, 1800, 1.3, t, { mood: t < 0.35 ? "shock" : "sad", arms: "down", legs: false });
+      const k = Math.min(1, t / 0.35);
+      at(760 - 120 * k, 1060 - 80 * k, 1, -1.9 * k, () => shape([[-55, -80], [55, -80], [38, 80], [-38, 80]], "rgba(215,240,255,.9)"));
+      for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * Math.PI * 2;
+        const r = Math.max(0, t - 0.3) * (500 + (i % 4) * 130) + 90;
+        const fall = Math.max(0, t - 0.3) ** 2 * 260;
+        if (t > 0.3) disc(430 + Math.cos(a) * r, 960 + Math.sin(a) * r * 0.75 + fall, 16 + (i % 3) * 11, "#58c4ff", 6);
+      }
+      at(470, 440, pop(t, 0.3, 0.25), -0.08, () => text(words.splash, 0, 0, 170, "#9fe0ff", { width: 30 }));
+    },
+    week(t) {
+      sky("#ffd9a0", "#ff9a7a");
+      rays(540, 900, t, "rgba(255,255,255,.18)");
+      girl(540, 1700, 1.35, t, { mood: "happy", arms: "hold" });
+      handset(540, 1270, -0.05);
+      for (let i = 0; i < 9; i++) {
+        const x = 90 + ((i * 263) % 900);
+        const y = ((i * 211 + t * 420) % 1100) + 240;
+        if (x > 270 && x < 810 && y > 660) continue;
+        disc(x, y, 46, "#ffd93d", 7);
+        text("$", x, y + 3, 54, "#a06a00");
+      }
+    },
     phonebed(t) {
       sky("#0f1638", "#232b63");
       for (const [x, y, d] of [[140, 420, 0], [320, 250, 0.7], [780, 330, 1.4], [930, 560, 2.1]]) disc(x, y, 9 + Math.abs(Math.sin((t + d) * 3)) * 10, "#fff6b0", 3);
@@ -986,7 +1106,7 @@
     g.restore();
   };
 
-  const EMOJI = { phonebed: "📱", mom: "😡", desk: "💼", invite: "👉", night: "😴", clock: "⏰", morning: "😲", zeros: "🤑", ceo: "💼", tiny: "😢", ceoVsYou: "😏", ceoWorried: "😰", laugh: "😂", showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
+  const EMOJI = { date: "🌹", askface: "💕", think: "🤔", week: "📞", phonebed: "📱", mom: "😡", desk: "💼", invite: "👉", night: "😴", clock: "⏰", morning: "😲", zeros: "🤑", ceo: "💼", tiny: "😢", ceoVsYou: "😏", ceoWorried: "😰", laugh: "😂", showroom: "💸", dealer: "🚗", price: "😱", wallet: "👛", coins: "🪙", garage: "🔧", parts: "🧰", factoryPrice: "😭", code: "💻", bike: "🚲", logo: "🎉" };
   /** A sticker that bounces in at the top right, out of the way of the app's buttons. */
   const sticker = (scene, t) => {
     const emoji = scene.emoji ?? EMOJI[scene.art];
