@@ -1295,6 +1295,24 @@
       noise(a, d, t, 1.1, 0.9);
       tone(a, d, t, { type: "square", from: 140, to: 40, dur: 0.6, gain: 0.25 });
     },
+    pop: (a, d, t) => tone(a, d, t, { from: 330, to: 990, dur: 0.1, gain: 0.35 }),
+    riser: (a, d, t) => {
+      const buf = a.createBuffer(1, Math.ceil(a.sampleRate * 1.8), a.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (i / data.length) ** 1.5;
+      const src = a.createBufferSource();
+      const band = a.createBiquadFilter();
+      const v = a.createGain();
+      band.type = "bandpass";
+      band.Q.value = 2;
+      band.frequency.setValueAtTime(300, t);
+      band.frequency.exponentialRampToValueAtTime(6000, t + 1.8);
+      v.gain.value = 0.55;
+      src.buffer = buf;
+      src.connect(band).connect(v).connect(d);
+      src.start(t);
+      tone(a, d, t, { type: "sawtooth", from: 110, to: 880, dur: 1.8, gain: 0.12 });
+    },
     ding: (a, d, t) => [1568, 2093].forEach((f, i) => tone(a, d, t + 1.6 + i * 0.09, { type: "triangle", from: f, dur: 0.7, gain: 0.3 })),
     fanfare: (a, d, t) => [523, 659, 784, 1047].forEach((f, i) => tone(a, d, t + i * 0.11, { type: "triangle", from: f, dur: i === 3 ? 0.9 : 0.2, gain: 0.25 })),
   };
@@ -1306,7 +1324,7 @@
       reader.readAsDataURL(blob);
     });
 
-  window.makeStory = async (scenes, { words: inPictures, stills, bitrate }) => {
+  window.makeStory = async (scenes, { words: inPictures, stills, cover, bitrate }) => {
     words = inPictures;
     const canvas = document.querySelector("canvas");
     g = canvas.getContext("2d");
@@ -1396,7 +1414,7 @@
           shown = await createImageBitmap(await (await fetch(`clips/${scene.clip}/${i}.jpg`)).blob());
         }
         if (scene.full) {
-          const grow = 1.04 + 0.1 * k;
+          const grow = scene.clean ? 1 + 0.05 * k : 1.04 + 0.1 * k;
           g.drawImage(shown, 540 - 540 * grow, 960 - 960 * grow, W * grow, H * grow);
         } else {
           sky("#22304a", "#10182c");
@@ -1416,8 +1434,8 @@
       shade.addColorStop(0.35, "rgba(0,0,0,.45)");
       shade.addColorStop(1, "rgba(0,0,0,.6)");
       g.fillStyle = shade;
-      if (!scene.look) g.fillRect(0, 1330, W, H - 1330);
-      if (scene.big && scene.clip) {
+      if (!scene.look && !scene.clean) g.fillRect(0, 1330, W, H - 1330);
+      if (scene.big && scene.clip && !scene.clean) {
         const top = g.createLinearGradient(0, 0, 0, 520);
         top.addColorStop(0, "rgba(0,0,0,.78)");
         top.addColorStop(0.7, "rgba(0,0,0,.5)");
@@ -1430,18 +1448,43 @@
         else if (scene.money) hud(scene, local);
         if (scene.end) card(local, logo);
         if (!scene.big) pill(scene, local);
-      } else if (scene.big) headline(scene.big, local);
+      } else if (scene.big) headline(scene.big, scene.keep ? 9 : local);
       else caption(scene, local);
       sticker(scene, local);
-      g.fillStyle = "#ffd93d";
-      g.fillRect(0, 0, (W * t) / total, 10);
+      if (scene.mark && local > 0.5) {
+        const k = Math.min(1, (local - 0.5) / 0.5);
+        g.save();
+        g.globalAlpha = k;
+        g.font = '700 36px "Segoe UI", Arial, sans-serif';
+        const wide = g.measureText(words.mark).width + 130;
+        panel(540 - wide / 2, 1790, wide, 76, 38, "rgba(10,12,28,.82)");
+        g.drawImage(logo, 540 - wide / 2 + 14, 1798, 60, (60 * logo.height) / logo.width);
+        g.textAlign = "left";
+        g.textBaseline = "middle";
+        g.fillStyle = "#fff";
+        g.fillText(words.mark, 540 - wide / 2 + 86, 1830);
+        g.restore();
+      }
+      if (!scene.clean) {
+        g.fillStyle = "#ffd93d";
+        g.fillRect(0, 0, (W * t) / total, 10);
+      }
       // a quick flash between scenes
+      if (scene.loop && t > total - 0.15) {
+        g.fillStyle = `rgba(255,255,255,${0.7 * (1 - (total - t) / 0.15)})`;
+        g.fillRect(0, 0, W, H);
+      }
       if (scene.start > 0 && local < 0.12 && !(scene.world && timeline[timeline.indexOf(scene) - 1].world && !scene.cut)) {
         g.fillStyle = `rgba(255,255,255,${0.6 * (1 - local / 0.12)})`;
         g.fillRect(0, 0, W, H);
       }
     };
 
+    if (typeof cover === "number") {
+      await draw(cover);
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+      return { data: await base64(blob), seconds: total };
+    }
     if (stills) {
       const cols = 7;
       const sheet = document.createElement("canvas");
@@ -1459,7 +1502,7 @@
     const mix = new OfflineAudioContext(2, Math.ceil(rate * (total + 0.3)), rate);
     const { buildGraph, playBar, barNotes, BAR_SECONDS } = window.Game;
     const bed = mix.createGain();
-    bed.gain.value = 0.3;
+    bed.gain.value = timeline.every((s) => s.silent) ? 0.6 : 0.3;
     bed.connect(mix.destination);
     const graph = buildGraph(mix, bed);
     graph.out.gain.value = 1;
@@ -1470,11 +1513,13 @@
       const src = mix.createBufferSource();
       const loud = mix.createGain();
       src.buffer = voices[i];
-      loud.gain.value = 0.85 / peak;
-      src.connect(loud).connect(mix.destination);
-      src.start(s.start + 0.05);
+      if (peak > 0) {
+        loud.gain.value = 0.85 / peak;
+        src.connect(loud).connect(mix.destination);
+        src.start(s.start + 0.05);
+      }
       if (i > 0 && !(s.world && timeline[i - 1].world && !s.cut)) SFX.whoosh(mix, mix.destination, s.start - 0.05);
-      if (s.sfx) SFX[s.sfx](mix, mix.destination, s.start);
+      for (const name of [].concat(s.sfx ?? [])) SFX[name](mix, mix.destination, s.start);
     });
     const song = await mix.startRendering();
     const sound = new AudioContext({ sampleRate: rate });

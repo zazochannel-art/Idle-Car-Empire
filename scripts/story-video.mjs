@@ -18,7 +18,7 @@ const WORK = join(ROOT, "e2e-results", "story");
 const CLIPS = join(ROOT, "e2e-results", "store-screens", "video");
 // (not LANG: the shell already sets that)
 const STORY_LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
-/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed), invite (come and play), funny (one more upgrade), date (her or the factory), city (the 3D island that grows). */
+/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed), invite (come and play), funny (one more upgrade), date (her or the factory), city (the 3D island that grows), viral (no voice, real footage, "I started with nothing"). */
 const STORY = process.env.STORY || "junk";
 const TAG = STORY === "junk" ? "" : STORY + "-";
 /** M1 to M5 and F1 to F5 are the model's voices. */
@@ -30,8 +30,8 @@ const TTS = join(ROOT, "e2e-results", "tts");
 
 /** The words drawn inside the pictures. */
 const WORDS = {
-  ru: { dealer: "АВТОСАЛОН", canteen: "СТОЛОВАЯ", menu: ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"], total: "ИТОГО: 8$", hours: "8 ЧАСОВ", haha: "ХА-ХА-ХА!", garage: "ГАРАЖ ДЕДА", stool: "ТАБУРЕТКА", wheels: "КОЛЁСА", motor: "МОТОР", metre: "м", bang: "БАХ!", download: "СКАЧАТЬ", splash: "ПЛЮХ!", level: "УРОВЕНЬ", locale: "ru-RU" },
-  en: { dealer: "CAR DEALER", canteen: "CANTEEN", menu: ["Soup ........ $3", "Burger ...... $4", "Juice ....... $1"], total: "TOTAL: $8", hours: "8 HOURS", haha: "HA-HA-HA!", garage: "GRANDPA'S GARAGE", stool: "STOOL", wheels: "WHEELS", motor: "MOTOR", metre: "m", bang: "BOOM!", download: "DOWNLOAD", splash: "SPLASH!", level: "LEVEL", locale: "en-US" },
+  ru: { dealer: "АВТОСАЛОН", canteen: "СТОЛОВАЯ", menu: ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"], total: "ИТОГО: 8$", hours: "8 ЧАСОВ", haha: "ХА-ХА-ХА!", garage: "ГАРАЖ ДЕДА", stool: "ТАБУРЕТКА", wheels: "КОЛЁСА", motor: "МОТОР", metre: "м", bang: "БАХ!", download: "СКАЧАТЬ", splash: "ПЛЮХ!", level: "УРОВЕНЬ", locale: "ru-RU", mark: "Idle Car Empire · Google Play" },
+  en: { dealer: "CAR DEALER", canteen: "CANTEEN", menu: ["Soup ........ $3", "Burger ...... $4", "Juice ....... $1"], total: "TOTAL: $8", hours: "8 HOURS", haha: "HA-HA-HA!", garage: "GRANDPA'S GARAGE", stool: "STOOL", wheels: "WHEELS", motor: "MOTOR", metre: "m", bang: "BOOM!", download: "DOWNLOAD", splash: "SPLASH!", level: "LEVEL", locale: "en-US", mark: "Idle Car Empire · Google Play" },
 };
 
 /** `big` is a headline shown instead of the caption, `full` fills the screen with the clip.
@@ -108,6 +108,28 @@ STORIES.city = [
   { world: 6, night: [1, 1], end: true, say: "Idle Car Empire. Бесплатно в Google Play.", en: "Idle Car Empire. Free on Google Play.", voice: "Айдл Кар Эмпайр. Бесплатно в Гугл Плей.", sfx: "fanfare", tail: 1.8 },
 ].map((s) => ({ look: "world", ...s }));
 
+// "I started with nothing…": a retention-first Short made only of the game's own filmed footage, no
+// voice: big captions, quick cuts on the music's beat, a riser into the reveal, and an ending that
+// cuts back into the opening. English only: STORY=viral STORY_LANG=en. `beats` is the length in beats
+// of the game's music (84 bpm); `keep` leaves a caption standing across cuts; `clean` draws no shading
+// over the footage.
+const BEAT = 60 / 84;
+STORIES.viral = [
+  { clip: "offline/back", from: 3.9, beats: 3, loop: true, big: ["I THOUGHT THIS", "WOULD BE EASY…"], sfx: ["boom", "coins"] },
+  { clip: "growth/start", from: 0.3, beats: 2, big: ["JUST ONE LITTLE", "FACTORY…"], sfx: "pop" },
+  { clip: "rival/story", from: 0.7, beats: 2, big: ["JUST ONE LITTLE", "FACTORY…"], keep: true, sfx: "pop" },
+  { clip: "research/lab", from: 2.2, beats: 1.5, big: ["WHY IS THIS GETTING", "SO ADDICTIVE?!"], sfx: ["boom", "pop"] },
+  { clip: "tour/tour", from: 5.2, beats: 1, big: ["WHY IS THIS GETTING", "SO ADDICTIVE?!"], keep: true, sfx: "pop" },
+  { clip: "growth/now", from: 0.6, beats: 1, big: ["WHY IS THIS GETTING", "SO ADDICTIVE?!"], keep: true, sfx: "pop" },
+  { clip: "research/line", from: 1.2, beats: 1.5, big: ["WHY IS THIS GETTING", "SO ADDICTIVE?!"], keep: true, sfx: ["pop", "riser"] },
+  { clip: "winter/summer", from: 0.4, beats: 1, big: ["WHY IS THIS GETTING", "SO ADDICTIVE?!"], keep: true, sfx: "pop" },
+  { clip: "short/map", from: 0.8, beats: 1.5, big: ["WAIT… I BUILT", "ALL THIS?!"], sfx: ["boom", "fanfare"] },
+  { clip: "race/follow", from: 3.6, beats: 1.5, big: ["WAIT… I BUILT", "ALL THIS?!"], keep: true, sfx: "pop" },
+  { clip: "winter/night", from: 0.6, beats: 1.5, big: ["WAIT… I BUILT", "ALL THIS?!"], keep: true, sfx: "pop" },
+  { clip: "short/race", from: 1.2, beats: 1.5, big: ["WAIT… I BUILT", "ALL THIS?!"], keep: true, sfx: "pop" },
+  { clip: "offline/back", from: 9.6, beats: 4.5, big: ["OK… JUST ONE", "MORE UPGRADE."], mark: true, sfx: "pop" },
+].map((s) => ({ full: true, clean: true, silent: true, say: "", min: s.beats * BEAT, bigEn: s.big, en: "", ...s }));
+
 // a date, and a factory that will not wait
 STORIES.date = [
   { art: "date", big: ["ОНА ИЛИ", "ЗАВОД?"], bigEn: ["HER OR THE", "FACTORY?"], say: "Первое свидание. Всё идёт отлично.", en: "First date. It's going great.", sfx: "ding", min: 1.8 },
@@ -154,13 +176,33 @@ STORIES.rival = [
 ];
 
 const SCENES = STORIES[STORY].map((s) => (STORY_LANG === "en" ? { ...s, say: s.en, voice: undefined, big: s.bigEn } : s));
+if (STORY === "viral" && STORY_LANG !== "en") throw new Error("STORY=viral is English only");
 
 /** Each line as a WAV file, read by the Supertonic voice model. */
 async function speak() {
-  const st = await import(pathToFileURL(join(TTS, "runtime", "helper.js")).href);
-  const tts = await st.loadTextToSpeech(join(TTS, "model", "onnx"));
-  const style = st.loadVoiceStyle([join(TTS, "model", "voice_styles", VOICE + ".json")]);
+  const voiced = SCENES.some((s) => !s.silent);
+  const st = voiced && (await import(pathToFileURL(join(TTS, "runtime", "helper.js")).href));
+  const tts = voiced && (await st.loadTextToSpeech(join(TTS, "model", "onnx")));
+  const style = voiced && st.loadVoiceStyle([join(TTS, "model", "voice_styles", VOICE + ".json")]);
   for (const [i, scene] of SCENES.entries()) {
+    if (scene.silent) {
+      // a scene without a voice: 0.1 s of silence (16 kHz, 16 bit, mono WAV)
+      const wav = Buffer.alloc(44 + 3200);
+      wav.write("RIFF", 0);
+      wav.writeUInt32LE(36 + 3200, 4);
+      wav.write("WAVEfmt ", 8);
+      wav.writeUInt32LE(16, 16);
+      wav.writeUInt16LE(1, 20);
+      wav.writeUInt16LE(1, 22);
+      wav.writeUInt32LE(16000, 24);
+      wav.writeUInt32LE(32000, 28);
+      wav.writeUInt16LE(2, 32);
+      wav.writeUInt16LE(16, 34);
+      wav.write("data", 36);
+      wav.writeUInt32LE(3200, 40);
+      writeFileSync(join(WORK, i + ".wav"), wav);
+      continue;
+    }
     const { wav, duration } = await tts.call(scene.voice ?? scene.say, STORY_LANG, style, 16, 1.25);
     st.writeWavFile(join(WORK, i + ".wav"), wav.slice(0, Math.floor(tts.sampleRate * duration[0])), tts.sampleRate);
   }
@@ -196,10 +238,10 @@ await page.addScriptTag({ content: music.outputFiles[0].text });
 if (world) await page.addScriptTag({ content: world.outputFiles[0].text });
 await page.addScriptTag({ path: join(ROOT, "scripts", "story-art.js") });
 const result = await page.evaluate(
-  async ({ scenes, words, stills, bitrate }) => window.makeStory(scenes, { words, stills, bitrate }),
-  { scenes: SCENES, words: WORDS[STORY_LANG], stills: !!process.env.STILLS, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000 },
+  async ({ scenes, words, stills, cover, bitrate }) => window.makeStory(scenes, { words, stills, cover, bitrate }),
+  { scenes: SCENES, words: WORDS[STORY_LANG], stills: !!process.env.STILLS, cover: process.env.COVER ? Number(process.env.COVER) : null, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000 },
 );
-const name = process.env.STILLS ? `stills-${TAG}${STORY_LANG}.png` : `idle-car-empire-story-${TAG}${STORY_LANG}.mp4`;
+const name = process.env.COVER ? `cover-${TAG}${STORY_LANG}.png` : process.env.STILLS ? `stills-${TAG}${STORY_LANG}.png` : `idle-car-empire-story-${TAG}${STORY_LANG}.mp4`;
 writeFileSync(join(WORK, name), Buffer.from(result.data, "base64"));
 console.log(`story: ${name} written, ${result.seconds.toFixed(1)} s`);
 await browser.close();
