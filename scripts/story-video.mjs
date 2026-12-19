@@ -316,6 +316,32 @@ const SONG = SONG_NAMES.includes(STORY);
 const SUNG = STORY !== "bus" || process.env.SUNG === "1" || !!process.env.RECORD;
 if (SONG) STORIES[STORY] = songScenes(STORY, STORY_LANG, SUNG);
 
+// a bedtime story, nothing to do with the game: a lighthouse that is afraid of the dark
+// (scripts/story-tale.js; its music comes from scripts/story-score.py)
+STORIES.tale = [
+  { step: "hook", say: "Этот маяк боится темноты.", en: "This lighthouse is afraid of the dark.", min: 2.6 },
+  { step: "name", say: "Его зовут Финн. Каждую ночь он светит изо всех сил.", en: "His name is Finn. Every night he shines as bright as he can." },
+  { step: "ships", say: "Корабли думают, что он им помогает.", en: "The ships think he does it for them." },
+  { step: "scared", say: "А ему просто очень страшно.", en: "But really, he's just scared.", tail: 0.5 },
+  { step: "storm", say: "Но однажды ночью приходит буря.", en: "Then one night, a storm comes.", tail: 0.5 },
+  { step: "strike", say: "Молния! И лампа гаснет.", en: "Lightning! And his lamp goes out.", tail: 0.5 },
+  { step: "dark", say: "Темно. Совсем темно.", en: "It is dark. Completely dark.", tail: 0.6 },
+  { step: "help", by: "boat", say: "Помогите! Я не вижу берега!", en: "Help! I can't see the shore!", tail: 0.3 },
+  { step: "try", say: "Финн хочет помочь. Но света больше нет.", en: "Finn wants to help. But he has no light left.", tail: 0.4 },
+  { step: "fly", say: "И тут прилетает крошечный светлячок.", en: "And then, a tiny firefly lands on his nose.", tail: 0.3 },
+  { step: "secret", by: "fly", say: "Я тоже боюсь темноты. Поэтому и свечу.", en: "I'm afraid of the dark too. That's why I shine.", tail: 0.5 },
+  { step: "call", by: "finn", say: "Эй! Кто ещё боится темноты?", en: "Hey! Who else is afraid of the dark?", tail: 0.7 },
+  { step: "answer", say: "Отвечает один огонёк. Потом десять. Потом тысячи!", en: "One light answers. Then ten. Then thousands!", tail: 0.6 },
+  { step: "blaze", say: "И Финн сияет ярче, чем когда-либо!", en: "And Finn shines brighter than ever before!", tail: 0.6 },
+  { step: "home", say: "Кораблик видит свет и плывёт домой.", en: "The little boat sees the light, and comes home.", tail: 0.4 },
+  { step: "still", say: "Финн всё ещё боится темноты.", en: "Finn is still afraid of the dark.", tail: 0.2 },
+  { step: "brave", say: "Но смелый не тот, кому не страшно,", en: "But being brave doesn't mean you're not scared." },
+  { step: "shine", say: "а тот, кто боится, и всё равно светит.", en: "It means you shine anyway.", tail: 0.6 },
+  { step: "end", say: "Спокойной ночи, Финн.", en: "Good night, Finn.", tail: 2.4 },
+].map(({ step, ...s }) => ({ ...s, world: { step, lang: STORY_LANG }, look: step === "hook" ? "own" : "tale", clean: true, pace: 1.08 }));
+/** Who speaks: the narrator is VOICE, the others are another voice, made smaller. */
+const CAST = { boat: { voice: "F1", pitch: 1.22, pace: 1.15 }, fly: { voice: "F1", pitch: 1.42, pace: 1.02 }, finn: { voice: "M3", pitch: 1.3, pace: 1.1 } };
+
 // a date, and a factory that will not wait
 STORIES.date = [
   { art: "date", big: ["ОНА ИЛИ", "ЗАВОД?"], bigEn: ["HER OR THE", "FACTORY?"], say: "Первое свидание. Всё идёт отлично.", en: "First date. It's going great.", sfx: "ding", min: 1.8 },
@@ -405,8 +431,11 @@ async function speak() {
       writeFileSync(join(WORK, i + ".wav"), wav);
       continue;
     }
-    const { wav, duration } = await tts.call(scene.voice ?? scene.say, STORY_LANG, style, 16, scene.pace ?? 1.25);
-    st.writeWavFile(join(WORK, i + ".wav"), wav.slice(0, Math.floor(tts.sampleRate * duration[0])), tts.sampleRate);
+    const who = CAST[scene.by];
+    const as = who ? st.loadVoiceStyle([join(TTS, "model", "voice_styles", who.voice + ".json")]) : style;
+    const { wav, duration } = await tts.call(scene.voice ?? scene.say, STORY_LANG, as, 16, who ? who.pace / who.pitch : (scene.pace ?? 1.25));
+    // played faster, a voice sounds smaller
+    st.writeWavFile(join(WORK, i + ".wav"), wav.slice(0, Math.floor(tts.sampleRate * duration[0])), Math.round(tts.sampleRate * (who?.pitch ?? 1)));
   }
 }
 
@@ -423,7 +452,7 @@ mkdirSync(WORK, { recursive: true });
 await speak();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const usesWorld = SCENES.some((s) => s.world);
-const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", STORY === "space" || SONG ? `story-${STORY}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
+const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", STORY === "space" || STORY === "tale" || SONG ? `story-${STORY}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
 await ctx.route("https://story.test/**", (route) => {
