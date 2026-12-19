@@ -414,7 +414,14 @@
     });
 
   // ---- the scenes: t seconds in, k the part done
+  let toon = null;
   const ART = {
+    /** The same quiz as a cartoon (scripts/story-toon.js). */
+    quizToon(t, k, scene) {
+      toon ??= window.Toon({ g, outline, box, disc, shape, line, limb, at, pop, sky, INK });
+      toon(t, scene);
+    },
+
     /** A quiz card: the question, three answers, a countdown, then the answer, confetti and a fact. */
     quiz(t, k, scene) {
       const [c1, c2] = scene.hue ?? ["#3b2a8c", "#14103a"];
@@ -1455,7 +1462,7 @@
   /** A sticker that bounces in at the top right, out of the way of the app's buttons. */
   const sticker = (scene, t) => {
     const emoji = scene.emoji ?? EMOJI[scene.art];
-    if (!emoji || scene.big || scene.art === "quiz" || t < 0.12) return;
+    if (!emoji || scene.big || scene.art?.startsWith("quiz") || t < 0.12) return;
     g.save();
     g.translate(880, 270);
     const s = pop(t, 0.12, 0.3);

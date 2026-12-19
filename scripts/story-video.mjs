@@ -201,7 +201,7 @@ const quizScenes = (lang, rounds = Q, w = QUIZ_WORDS[lang], introEmoji = "🧠")
     { mode: "intro", hue: rounds[0].hue, emoji: introEmoji, sub: w.sub, big: w.big, bigEn: w.big, say: w.hook, en: w.hook, sfx: "boom", min: 2.4 },
     ...rounds.flatMap((q, i) => {
       const c = q[lang];
-      const base = { round: i + 1 + " / 3", emoji: q.emoji, flag: q.flag, q: c.q, opts: c.opts, answer: q.answer, hue: q.hue, think: w.think };
+      const base = { round: i + 1 + " / 3", emoji: q.emoji, flag: q.flag, pet: q.pet, q: c.q, opts: c.opts, answer: q.answer, hue: q.hue, think: w.think };
       return [
         { ...base, say: c.ask, en: c.ask, tail: 3, ticks: 3, sfx: "pop" },
         { ...base, mode: "reveal", fact: c.fact, say: c.tell, en: c.tell, tail: i === 2 ? 0.4 : 0.3, sfx: "fanfare" },
@@ -283,6 +283,30 @@ const WILD_WORDS = {
 };
 STORIES.hard = quizScenes(STORY_LANG, HARD, HARD_WORDS[STORY_LANG], "🔥");
 STORIES.wild = quizScenes(STORY_LANG, WILD, WILD_WORDS[STORY_LANG], "🤯");
+
+// the quiz as a cartoon: every animal acts out its answer (scripts/story-toon.js)
+const TOON = [
+  {
+    pet: "flamingo", answer: 2,
+    en: { q: ["WHY ARE", "FLAMINGOS PINK?"], opts: ["BORN THAT WAY", "THE HOT SUN", "THEIR FOOD"], fact: ["THEIR FOOD!", "BORN GRAY. SHRIMP AND", "ALGAE TURN THEM PINK"], ask: "Question one. Why are flamingos pink?", tell: "Their food! They are born gray, then shrimp and algae turn them pink." },
+    ru: { q: ["ПОЧЕМУ", "ФЛАМИНГО РОЗОВЫЕ?"], opts: ["ТАК РОДИЛИСЬ", "ИЗ-ЗА СОЛНЦА", "ИЗ-ЗА ЕДЫ"], fact: ["ИЗ-ЗА ЕДЫ!", "РОЖДАЮТСЯ СЕРЫМИ, РОЗОВЕЮТ", "ОТ РАЧКОВ И ВОДОРОСЛЕЙ"], ask: "Вопрос первый. Почему фламинго розовые?", tell: "Из-за еды! Рождаются серыми, а розовеют от рачков и водорослей." },
+  },
+  {
+    pet: "giraffe", answer: 0,
+    en: { q: ["HOW MANY BONES IN", "A GIRAFFE'S NECK?"], opts: ["7", "14", "25"], fact: ["ONLY 7!", "THE SAME AS YOU,", "JUST MUCH BIGGER"], ask: "Question two. How many bones are in a giraffe's neck?", tell: "Only seven! The same as you, just much, much bigger." },
+    ru: { q: ["СКОЛЬКО КОСТЕЙ", "В ШЕЕ ЖИРАФА?"], opts: ["7", "14", "25"], fact: ["ВСЕГО 7!", "КАК У ТЕБЯ, ТОЛЬКО", "НАМНОГО БОЛЬШЕ"], ask: "Вопрос второй. Сколько костей в шее жирафа?", tell: "Всего семь! Как и у тебя, только намного больше." },
+  },
+  {
+    pet: "bear", answer: 1,
+    en: { q: ["WHAT COLOR IS A", "POLAR BEAR'S SKIN?"], opts: ["WHITE", "BLACK", "PINK"], fact: ["BLACK!", "AND THE FUR IS NOT WHITE,", "IT IS SEE-THROUGH"], ask: "Last one. What color is a polar bear's skin?", tell: "Black! And the fur isn't even white, it's see-through." },
+    ru: { q: ["КАКОГО ЦВЕТА КОЖА", "У БЕЛОГО МЕДВЕДЯ?"], opts: ["БЕЛАЯ", "ЧЁРНАЯ", "РОЗОВАЯ"], fact: ["ЧЁРНАЯ!", "А ШЕРСТЬ НЕ БЕЛАЯ,", "ОНА ПРОЗРАЧНАЯ"], ask: "Последний вопрос. Какого цвета кожа у белого медведя?", tell: "Чёрная! А шерсть на самом деле не белая, а прозрачная." },
+  },
+];
+const TOON_WORDS = {
+  en: { ...QUIZ_WORDS.en, big: ["ANIMAL QUIZ!", "3 OUT OF 3?"], hook: "Animal quiz! Can you get all three?" },
+  ru: { ...QUIZ_WORDS.ru, big: ["КТО УМНЕЕ СОВЫ?", "3 ИЗ 3?"], hook: "Викторина про зверей! Сможешь ответить на все три?" },
+};
+STORIES.toon = quizScenes(STORY_LANG, TOON, TOON_WORDS[STORY_LANG]).map(({ big, bigEn: _, emoji: __, ...s }) => ({ ...s, art: "quizToon", title: big }));
 
 // a date, and a factory that will not wait
 STORIES.date = [
@@ -390,6 +414,7 @@ page.on("pageerror", (e) => console.log("page error: " + e.message));
 await page.goto("https://story.test/");
 await page.addScriptTag({ content: music.outputFiles[0].text });
 if (world) await page.addScriptTag({ content: world.outputFiles[0].text });
+if (STORY === "toon") await page.addScriptTag({ path: join(ROOT, "scripts", "story-toon.js") });
 await page.addScriptTag({ path: join(ROOT, "scripts", "story-art.js") });
 const result = await page.evaluate(
   async ({ scenes, words, stills, cover, bitrate }) => window.makeStory(scenes, { words, stills, cover, bitrate }),
