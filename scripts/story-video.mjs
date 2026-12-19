@@ -130,6 +130,28 @@ STORIES.viral = [
   { clip: "offline/back", from: 9.6, beats: 4.5, big: ["OK… JUST ONE", "MORE UPGRADE."], mark: true, sfx: "pop" },
 ].map((s) => ({ full: true, clean: true, silent: true, say: "", min: s.beats * BEAT, bigEn: s.big, en: "", ...s }));
 
+// a quick general-knowledge quiz with a countdown, nothing to do with the game: a Short that people
+// answer in the comments. English only: STORY=quiz STORY_LANG=en.
+const Q1 = ["WHICH FOOD", "ALMOST NEVER", "GOES BAD?"];
+const Q2 = ["HOW MANY HEARTS", "DOES AN OCTOPUS", "HAVE?"];
+const Q3 = ["WHICH IS LONGER?", "A DAY ON VENUS", "OR A YEAR THERE?"];
+const O1 = ["MILK", "HONEY", "BREAD"];
+const O2 = ["ONE", "THREE", "EIGHT"];
+const O3 = ["THE DAY", "THE YEAR", "THE SAME"];
+const H1 = ["#3b2a8c", "#14103a"];
+const H2 = ["#0f6b8c", "#0a1a3a"];
+const H3 = ["#8c2a6b", "#2a0f3a"];
+STORIES.quiz = [
+  { mode: "intro", emoji: "🧠", sub: "3 QUESTIONS", big: ["CAN YOU GET", "3 OUT OF 3?"], en: "Quick quiz. Can you get three out of three?", sfx: "boom", min: 2.4 },
+  { round: "1 / 3", emoji: "🍯", q: Q1, opts: O1, answer: 1, en: "Question one. Which food almost never goes bad?", tail: 3, ticks: 3, sfx: "pop", hue: H1 },
+  { mode: "reveal", round: "1 / 3", emoji: "🍯", q: Q1, opts: O1, answer: 1, fact: ["HONEY!", "IT BARELY HOLDS WATER,", "SO IT HARDLY SPOILS"], en: "Honey! It barely holds any water, so it hardly ever spoils.", tail: 0.3, sfx: "fanfare", hue: H1 },
+  { round: "2 / 3", emoji: "🐙", q: Q2, opts: O2, answer: 1, en: "Question two. How many hearts does an octopus have?", tail: 3, ticks: 3, sfx: "pop", hue: H2 },
+  { mode: "reveal", round: "2 / 3", emoji: "🐙", q: Q2, opts: O2, answer: 1, fact: ["THREE!", "AND ITS BLOOD IS BLUE"], en: "Three! And its blood is blue.", tail: 0.3, sfx: "fanfare", hue: H2 },
+  { round: "3 / 3", emoji: "🪐", q: Q3, opts: O3, answer: 0, en: "Last one. Which is longer, a day on Venus, or a year on Venus?", tail: 3, ticks: 3, sfx: "pop", hue: H3 },
+  { mode: "reveal", round: "3 / 3", emoji: "🪐", q: Q3, opts: O3, answer: 0, fact: ["THE DAY!", "243 EARTH DAYS", "VS A 225-DAY YEAR"], en: "The day! Two hundred forty three Earth days, against a year of two hundred twenty five.", tail: 0.4, sfx: "fanfare", hue: H3 },
+  { mode: "outro", emoji: "👇", button: "COMMENT YOUR SCORE", big: ["WHAT'S", "YOUR SCORE?"], en: "What's your score? Tell me in the comments.", tail: 0.6, sfx: "ding", loop: true },
+].map((s) => ({ art: "quiz", ...s, say: s.en, bigEn: s.big, clean: true }));
+
 // a date, and a factory that will not wait
 STORIES.date = [
   { art: "date", big: ["ОНА ИЛИ", "ЗАВОД?"], bigEn: ["HER OR THE", "FACTORY?"], say: "Первое свидание. Всё идёт отлично.", en: "First date. It's going great.", sfx: "ding", min: 1.8 },
@@ -176,7 +198,7 @@ STORIES.rival = [
 ];
 
 const SCENES = STORIES[STORY].map((s) => (STORY_LANG === "en" ? { ...s, say: s.en, voice: undefined, big: s.bigEn } : s));
-if (STORY === "viral" && STORY_LANG !== "en") throw new Error("STORY=viral is English only");
+if ((STORY === "viral" || STORY === "quiz") && STORY_LANG !== "en") throw new Error("STORY=" + STORY + " is English only");
 
 /** Each line as a WAV file, read by the Supertonic voice model. */
 async function speak() {

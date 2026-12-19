@@ -415,6 +415,106 @@
 
   // ---- the scenes: t seconds in, k the part done
   const ART = {
+    /** A quiz card: the question, three answers, a countdown, then the answer and a fact. */
+    quiz(t, k, scene) {
+      const [c1, c2] = scene.hue ?? ["#3b2a8c", "#14103a"];
+      sky(c1, c2);
+      rays(540, 700, t, "rgba(255,255,255,.05)");
+      const mode = scene.mode ?? "ask";
+      const bob = Math.sin(t * 3) * 14;
+      const emoji = (e, x, y, px, s = 1) => {
+        g.save();
+        g.translate(x, y + bob);
+        g.scale(s, s);
+        g.font = px + 'px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(e, 0, 0);
+        g.restore();
+      };
+      if (mode === "intro" || mode === "outro") {
+        emoji(scene.emoji, 540, 1000, 420, pop(t, 0.15, 0.5));
+        if (mode === "outro") {
+          const s = pop(t, 0.6) * (1 + Math.sin(t * 6) * 0.02);
+          g.save();
+          g.translate(540, 1480);
+          g.scale(s, s);
+          panel(-400, -90, 800, 180, 90, "#ff3d57");
+          label(scene.button, 0, 4, 64, "#fff");
+          g.restore();
+        } else {
+          label(scene.sub, 540, 1360, 70, "#fff");
+        }
+        return;
+      }
+      // the round badge
+      panel(340, 90, 400, 90, 45, "rgba(255,255,255,.16)");
+      label(scene.round, 540, 137, 52, "#fff");
+      emoji(scene.emoji, 540, 350, 230, pop(t, 0.05, 0.4));
+      // the question, as large as it fits
+      g.font = '900 100px "Arial Black", "Segoe UI Black", sans-serif';
+      const px = Math.min(100, ...scene.q.map((r) => Math.floor((100 * 940) / g.measureText(r).width)));
+      const top = 620;
+      scene.q.forEach((row, i) => text(row, 540, top + i * px * 1.18, px, i === scene.q.length - 1 ? "#ffd93d" : "#fff", { width: 22 }));
+      // the answers
+      const letters = ["A", "B", "C"];
+      const colors = ["#ff5c7a", "#ffd93d", "#4aa8ff"];
+      const reveal = mode === "reveal";
+      scene.opts.forEach((o, i) => {
+        const y = 1010 + i * 170;
+        const right = i === scene.answer;
+        const s = pop(t, 0.15 + i * 0.16, 0.3) * (reveal && right ? 1 + 0.05 * Math.sin(Math.min(t, 1) * 14) * (1 - Math.min(1, t)) + 0.04 : 1);
+        g.save();
+        g.translate(540, y);
+        g.scale(s, s);
+        g.globalAlpha = reveal && !right ? 0.35 : 1;
+        panel(-440, -68, 880, 136, 68, reveal && right ? "#31b36b" : "rgba(255,255,255,.14)");
+        g.beginPath();
+        g.arc(-360, 0, 46, 0, Math.PI * 2);
+        g.fillStyle = reveal && right ? "#fff" : colors[i];
+        g.fill();
+        label(letters[i], -360, 4, 56, reveal && right ? "#31b36b" : "#141830");
+        label(o, 20, 4, Math.min(66, Math.floor((66 * 600) / (g.font = "700 66px " + FACE, g.measureText(o).width))), "#fff");
+        if (reveal && right) label("✓", 380, 4, 70, "#fff");
+        g.restore();
+      });
+      if (!reveal) {
+        // the countdown in the last three seconds
+        const left = scene.seconds - t;
+        if (left <= 3.05 && left > 0) {
+          const n = Math.ceil(left - 0.02);
+          const frac = left - Math.floor(left - 0.001);
+          const grow = 1 + 0.25 * Math.max(0, frac - 0.7) / 0.3;
+          g.save();
+          g.translate(540, 1690);
+          g.scale(grow, grow);
+          g.beginPath();
+          g.arc(0, 0, 120, 0, Math.PI * 2);
+          g.fillStyle = "rgba(0,0,0,.35)";
+          g.fill();
+          g.beginPath();
+          g.arc(0, 0, 120, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, left / 3));
+          g.lineWidth = 22;
+          g.strokeStyle = n === 1 ? "#ff3d57" : "#ffd93d";
+          g.lineCap = "round";
+          g.stroke();
+          text(String(Math.max(1, n)), 0, 8, 130, "#fff", { width: 16 });
+          g.restore();
+        } else if (left > 3.05) {
+          label("THINK FAST…", 540, 1690, 74, "rgba(255,255,255,.85)");
+        }
+      } else {
+        const s = pop(t, 0.35, 0.4);
+        g.save();
+        g.translate(540, 1690);
+        g.scale(s, s);
+        g.font = '700 56px ' + FACE;
+        const rows = scene.fact;
+        panel(-460, -(rows.length * 36 + 40), 920, rows.length * 72 + 80, 50, "rgba(12,16,34,.82)");
+        rows.forEach((r, i) => label(r, 0, -(rows.length * 36) + 36 + i * 72, 54, i === 0 ? "#ffd93d" : "#fff"));
+        g.restore();
+      }
+    },
     showroom(t) {
       sky("#1c2350", "#4a3b7c");
       rays(540, 800, t, "rgba(255,255,255,.06)");
@@ -1215,7 +1315,7 @@
   /** A sticker that bounces in at the top right, out of the way of the app's buttons. */
   const sticker = (scene, t) => {
     const emoji = scene.emoji ?? EMOJI[scene.art];
-    if (!emoji || scene.big || t < 0.12) return;
+    if (!emoji || scene.big || scene.art === "quiz" || t < 0.12) return;
     g.save();
     g.translate(880, 270);
     const s = pop(t, 0.12, 0.3);
@@ -1296,6 +1396,7 @@
       tone(a, d, t, { type: "square", from: 140, to: 40, dur: 0.6, gain: 0.25 });
     },
     pop: (a, d, t) => tone(a, d, t, { from: 330, to: 990, dur: 0.1, gain: 0.35 }),
+    tick: (a, d, t) => tone(a, d, t, { type: "square", from: 1200, to: 900, dur: 0.07, gain: 0.22 }),
     riser: (a, d, t) => {
       const buf = a.createBuffer(1, Math.ceil(a.sampleRate * 1.8), a.sampleRate);
       const data = buf.getChannelData(0);
@@ -1426,7 +1527,7 @@
         g.translate(540, 860);
         g.scale(1 + 0.05 * k, 1 + 0.05 * k);
         g.translate(-540, -860);
-        ART[scene.art](local, k, scene, logo);
+        ART[scene.art === "quiz" ? "quiz" : scene.art](local, k, scene, logo);
       }
       g.restore();
       const shade = g.createLinearGradient(0, 1330, 0, H);
@@ -1449,7 +1550,7 @@
         if (scene.end) card(local, logo);
         if (!scene.big) pill(scene, local);
       } else if (scene.big) headline(scene.big, scene.keep ? 9 : local);
-      else caption(scene, local);
+      else if (!scene.art?.startsWith("quiz")) caption(scene, local);
       sticker(scene, local);
       if (scene.mark && local > 0.5) {
         const k = Math.min(1, (local - 0.5) / 0.5);
@@ -1520,6 +1621,7 @@
       }
       if (i > 0 && !(s.world && timeline[i - 1].world && !s.cut)) SFX.whoosh(mix, mix.destination, s.start - 0.05);
       for (const name of [].concat(s.sfx ?? [])) SFX[name](mix, mix.destination, s.start);
+      for (let n = 0; n < (s.ticks ?? 0); n++) SFX.tick(mix, mix.destination, s.start + s.seconds - (s.ticks - n) + 0.02);
     });
     const song = await mix.startRendering();
     const sound = new AudioContext({ sampleRate: rate });
