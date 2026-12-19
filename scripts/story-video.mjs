@@ -130,6 +130,48 @@ STORIES.viral = [
   { clip: "offline/back", from: 9.6, beats: 4.5, big: ["OK… JUST ONE", "MORE UPGRADE."], mark: true, sfx: "pop" },
 ].map((s) => ({ full: true, clean: true, silent: true, say: "", min: s.beats * BEAT, bigEn: s.big, en: "", ...s }));
 
+// how small we are: from the Earth to the Milky Way in one pull back, and home again (scripts/story-space.js).
+// Sizes: Jupiter holds about 1,300 Earths by volume, the Sun 1.3 million; Betelgeuse is put at 640 to
+// 880 times the Sun's width, and even the smallest would reach past the Earth's orbit.
+const SPACE_WORDS = {
+  en: {
+    units: { km: "km", mn: "million km", bn: "billion km", ly: "light-years", mnly: "million light-years", locale: "en-US" },
+    names: { earth: "Earth", jupiter: "Jupiter", sun: "the Sun", you: "you" },
+    steps: [
+      ["YOU ARE HERE", "", "You are here. Now watch how small you really are."],
+      ["JUPITER", "1,300 Earths", "This is Jupiter. As big as one thousand three hundred Earths."],
+      ["THE SUN", "1,300,000 Earths", "This is the Sun. One point three million Earths."],
+      ["BETELGEUSE", "about 700× wider than the Sun", "And this is Betelgeuse. In place of our Sun, it would swallow the Earth.", "And this is Beetlejuice. In place of our Sun, it would swallow the Earth."],
+      ["THE MILKY WAY", "100+ billion stars", "Just one of more than a hundred billion stars in our galaxy."],
+      ["STILL WORRIED?", "", "So, are you still worried about Monday?"],
+    ],
+  },
+  ru: {
+    units: { km: "км", mn: "млн км", bn: "млрд км", ly: "св. лет", mnly: "млн св. лет", locale: "ru-RU" },
+    names: { earth: "Земля", jupiter: "Юпитер", sun: "Солнце", you: "ты" },
+    steps: [
+      ["ТЫ ЗДЕСЬ", "", "Ты здесь. А теперь смотри, какой ты маленький."],
+      ["ЮПИТЕР", "1 300 таких, как Земля", "Это Юпитер. Он как тысяча триста таких планет, как Земля."],
+      ["СОЛНЦЕ", "1 300 000 таких, как Земля", "Это Солнце. Миллион триста тысяч таких, как Земля."],
+      ["БЕТЕЛЬГЕЙЗЕ", "примерно в 700 раз шире Солнца", "А это Бетельгейзе. На месте Солнца она проглотила бы Землю."],
+      ["МЛЕЧНЫЙ ПУТЬ", "больше 100 миллиардов звёзд", "И это лишь одна из сотни с лишним миллиардов звёзд нашей галактики."],
+      ["ВСЁ ЕЩЁ ПЕРЕЖИВАЕШЬ?", "", "Ну что, всё ещё переживаешь из-за понедельника?"],
+    ],
+  },
+};
+STORIES.space = SPACE_WORDS[STORY_LANG].steps.map(([name, fact, say, voice], step) => ({
+  world: { step, words: { name, fact, units: SPACE_WORDS[STORY_LANG].units, ...SPACE_WORDS[STORY_LANG].names } },
+  look: "space",
+  clean: true,
+  quiet: true,
+  say,
+  en: say,
+  voiceEn: voice,
+  pace: 1.12,
+  min: [2.6, 3.8, 3.6, 5, 4.4, 4.2][step],
+  tail: [0, 0.5, 0.6, 0.6, 0.5, 0.5][step],
+}));
+
 // a quick general-knowledge quiz with a countdown, nothing to do with the game: a Short that people
 // answer in the comments. Each card has its Russian words in `ru`; STORY=quiz STORY_LANG=en|ru.
 const HUE = [["#3b2a8c", "#14103a"], ["#0f6b8c", "#0a1a3a"], ["#8c2a6b", "#2a0f3a"]];
@@ -239,7 +281,7 @@ STORIES.rival = [
   { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
 ];
 
-const SCENES = STORIES[STORY].map((s) => (STORY_LANG === "en" ? { ...s, say: s.en, voice: undefined, big: s.bigEn } : s));
+const SCENES = STORIES[STORY].map((s) => (STORY_LANG === "en" ? { ...s, say: s.en, voice: s.voiceEn, big: s.bigEn } : s));
 if (STORY === "viral" && STORY_LANG !== "en") throw new Error("STORY=" + STORY + " is English only");
 
 /** Each line as a WAV file, read by the Supertonic voice model. */
@@ -267,7 +309,7 @@ async function speak() {
       writeFileSync(join(WORK, i + ".wav"), wav);
       continue;
     }
-    const { wav, duration } = await tts.call(scene.voice ?? scene.say, STORY_LANG, style, 16, 1.25);
+    const { wav, duration } = await tts.call(scene.voice ?? scene.say, STORY_LANG, style, 16, scene.pace ?? 1.25);
     st.writeWavFile(join(WORK, i + ".wav"), wav.slice(0, Math.floor(tts.sampleRate * duration[0])), tts.sampleRate);
   }
 }
@@ -285,7 +327,7 @@ mkdirSync(WORK, { recursive: true });
 await speak();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const usesWorld = SCENES.some((s) => s.world);
-const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
+const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", STORY === "space" ? "story-space.js" : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
 await ctx.route("https://story.test/**", (route) => {

@@ -1604,7 +1604,7 @@
     }
     let shown = null;
     let key = "";
-    const world = timeline.some((s) => s.world) ? window.World.make(W, H) : null;
+    const world = timeline.some((s) => s.world) ? window.World.make(W, H, timeline) : null;
     const shot = (s, local) => world.render({ stage: s.world, local: s.built ? local + 3 : local, night: s.night ? Math.min(1, s.night[0] + (s.night[1] - s.night[0]) * (local / 1.4)) : 0, clock: s.start + local, swoop: !!s.swoop && !(local < 0), money: !s.end && !s.swoop });
     // the 3D frames are too slow to draw while recording: draw them ahead
     const FPS = 30;
@@ -1684,7 +1684,9 @@
         g.fillStyle = top;
         g.fillRect(0, 0, W, 520);
       }
-      if (scene.look) {
+      if (scene.look === "space") {
+        // the space look writes its own words
+      } else if (scene.look) {
         if (scene.big) title(scene.big, local);
         else if (scene.money) hud(scene, local);
         if (scene.end) card(local, logo);
@@ -1747,7 +1749,8 @@
     bed.connect(mix.destination);
     const graph = buildGraph(mix, bed);
     graph.out.gain.value = 1;
-    for (let i = 0; i * BAR_SECONDS < total; i++) playBar(mix, graph, barNotes(7, 40 + i), i * BAR_SECONDS);
+    if (window.World?.score) window.World.score(mix, mix.destination, timeline, total);
+    else for (let i = 0; i * BAR_SECONDS < total; i++) playBar(mix, graph, barNotes(7, 40 + i), i * BAR_SECONDS);
     timeline.forEach((s, i) => {
       let peak = 0;
       for (const v of voices[i].getChannelData(0)) peak = Math.max(peak, Math.abs(v));
