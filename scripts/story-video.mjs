@@ -6,12 +6,15 @@
 //   STORY_LANG=en node scripts/story-video.mjs      the English one, -en.mp4
 //   STORY=sleep|rival node scripts/story-video.mjs  the other stories, idle-car-empire-story-<name>-<lang>.mp4
 //   STILLS=1 node scripts/story-video.mjs   only e2e-results/story/stills-ru.png, one picture per scene
+//   STILLS=1.5,4,9 ...                      the same, at these seconds
 // CHROMIUM_PATH: a Chrome or Edge on this machine.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+import { busScenes, singBus } from "./story-song.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 const WORK = join(ROOT, "e2e-results", "story");
@@ -22,7 +25,7 @@ const STORY_LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
 const STORY = process.env.STORY || "junk";
 const TAG = STORY === "junk" ? "" : STORY + "-";
 /** M1 to M5 and F1 to F5 are the model's voices. */
-const VOICE = process.env.VOICE || "M1";
+const VOICE = process.env.VOICE || (STORY === "bus" ? "F1" : "M1");
 /** Supertonic 3 (huggingface.co/Supertone/supertonic-3, OpenRAIL-M: say that the voice is AI) in
  *  model/, and in runtime/ its nodejs/helper.js (github.com/supertone-inc/supertonic) next to
  *  onnxruntime-node. Not committed. */
@@ -308,6 +311,9 @@ const TOON_WORDS = {
 };
 STORIES.toon = quizScenes(STORY_LANG, TOON, TOON_WORDS[STORY_LANG]).map(({ big, bigEn: _, emoji: __, ...s }) => ({ ...s, art: "quizToon", title: big }));
 
+// a song for small children: a little bus learns its colors (scripts/story-song.mjs, scripts/story-bus.js)
+STORIES.bus = busScenes(STORY_LANG);
+
 // a date, and a factory that will not wait
 STORIES.date = [
   { art: "date", big: ["ОНА ИЛИ", "ЗАВОД?"], bigEn: ["HER OR THE", "FACTORY?"], say: "Первое свидание. Всё идёт отлично.", en: "First date. It's going great.", sfx: "ding", min: 1.8 },
@@ -358,10 +364,25 @@ if (STORY === "viral" && STORY_LANG !== "en") throw new Error("STORY=" + STORY +
 
 /** Each line as a WAV file, read by the Supertonic voice model. */
 async function speak() {
-  const voiced = SCENES.some((s) => !s.silent);
+  const voiced = STORY === "bus" || SCENES.some((s) => !s.silent);
   const st = voiced && (await import(pathToFileURL(join(TTS, "runtime", "helper.js")).href));
   const tts = voiced && (await st.loadTextToSpeech(join(TTS, "model", "onnx")));
   const style = voiced && st.loadVoiceStyle([join(TTS, "model", "voice_styles", VOICE + ".json")]);
+  if (STORY === "bus" && !process.env.STILLS && !process.env.COVER) {
+    mkdirSync(join(WORK, "spoken"), { recursive: true });
+    const { wave, rate, log } = await singBus(STORY_LANG, async (text, pace) => {
+      // each word is spoken once and kept
+      const kept = join(WORK, "spoken", createHash("sha1").update([STORY_LANG, VOICE, pace, text].join("|")).digest("hex") + ".f32");
+      if (existsSync(kept)) return { wave: new Float32Array(new Uint8Array(readFileSync(kept)).buffer), rate: tts.sampleRate };
+      const { wav, duration } = await tts.call(text, STORY_LANG, style, 16, pace);
+      const wave = Float32Array.from(wav.slice(0, Math.floor(tts.sampleRate * duration[0])));
+      writeFileSync(kept, Buffer.from(wave.buffer));
+      return { wave, rate: tts.sampleRate };
+    });
+    st.writeWavFile(join(WORK, "song.wav"), [...wave], rate);
+    console.log("song: " + log.join(", "));
+    if (process.env.SONG_ONLY) process.exit();
+  }
   for (const [i, scene] of SCENES.entries()) {
     if (scene.silent) {
       // a scene without a voice: 0.1 s of silence (16 kHz, 16 bit, mono WAV)
@@ -399,7 +420,7 @@ mkdirSync(WORK, { recursive: true });
 await speak();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const usesWorld = SCENES.some((s) => s.world);
-const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", STORY === "space" ? "story-space.js" : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
+const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", { space: "story-space.js", bus: "story-bus.js" }[STORY] ?? "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
 await ctx.route("https://story.test/**", (route) => {
@@ -418,7 +439,7 @@ if (STORY === "toon") await page.addScriptTag({ path: join(ROOT, "scripts", "sto
 await page.addScriptTag({ path: join(ROOT, "scripts", "story-art.js") });
 const result = await page.evaluate(
   async ({ scenes, words, stills, cover, bitrate }) => window.makeStory(scenes, { words, stills, cover, bitrate }),
-  { scenes: SCENES, words: WORDS[STORY_LANG], stills: !!process.env.STILLS, cover: process.env.COVER ? Number(process.env.COVER) : null, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000 },
+  { scenes: SCENES, words: WORDS[STORY_LANG], stills: process.env.STILLS?.includes(",") ? process.env.STILLS.split(",").map(Number) : !!process.env.STILLS, cover: process.env.COVER ? Number(process.env.COVER) : null, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000 },
 );
 const name = process.env.COVER ? `cover-${TAG}${STORY_LANG}.png` : process.env.STILLS ? `stills-${TAG}${STORY_LANG}.png` : `idle-car-empire-story-${TAG}${STORY_LANG}.mp4`;
 writeFileSync(join(WORK, name), Buffer.from(result.data, "base64"));

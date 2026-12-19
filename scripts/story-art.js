@@ -1691,8 +1691,8 @@
         g.fillStyle = top;
         g.fillRect(0, 0, W, 520);
       }
-      if (scene.look === "space") {
-        // the space look writes its own words
+      if (scene.look === "space" || scene.look === "own") {
+        // these pictures write their own words
       } else if (scene.look) {
         if (scene.big) title(scene.big, local);
         else if (scene.money) hud(scene, local);
@@ -1737,11 +1737,12 @@
     }
     if (stills) {
       const cols = 7;
+      const times = Array.isArray(stills) ? stills : timeline.map((s) => s.start + s.seconds * 0.8);
       const sheet = document.createElement("canvas");
       sheet.width = cols * 360;
-      sheet.height = Math.ceil(timeline.length / cols) * 640;
-      for (let i = 0; i < timeline.length; i++) {
-        await draw(timeline[i].start + timeline[i].seconds * 0.8);
+      sheet.height = Math.ceil(times.length / cols) * 640;
+      for (let i = 0; i < times.length; i++) {
+        await draw(times[i]);
         sheet.getContext("2d").drawImage(canvas, (i % cols) * 360, Math.floor(i / cols) * 640, 360, 640);
       }
       const blob = await new Promise((r) => sheet.toBlob(r, "image/png"));
@@ -1756,6 +1757,7 @@
     bed.connect(mix.destination);
     const graph = buildGraph(mix, bed);
     graph.out.gain.value = 1;
+    if (window.World?.load) await window.World.load(mix);
     if (window.World?.score) window.World.score(mix, mix.destination, timeline, total);
     else for (let i = 0; i * BAR_SECONDS < total; i++) playBar(mix, graph, barNotes(7, 40 + i), i * BAR_SECONDS);
     timeline.forEach((s, i) => {
