@@ -5,6 +5,7 @@
 //   node scripts/story-video.mjs            writes e2e-results/story/idle-car-empire-story-ru.mp4
 //   STORY_LANG=en node scripts/story-video.mjs      the English one, -en.mp4
 //   STORY=sleep|rival node scripts/story-video.mjs  the other stories, idle-car-empire-story-<name>-<lang>.mp4
+//   STORY=studio ...                       the quiz as a 3D film set (scripts/story-studio.js)
 //   STILLS=1 node scripts/story-video.mjs   only e2e-results/story/stills-ru.png, one picture per scene
 //   STILLS=1.5,4,9 ...                      the same, at these seconds
 // CHROMIUM_PATH: a Chrome or Edge on this machine.
@@ -316,6 +317,33 @@ const SONG = SONG_NAMES.includes(STORY);
 const SUNG = STORY !== "bus" || process.env.SUNG === "1" || !!process.env.RECORD;
 if (SONG) STORIES[STORY] = songScenes(STORY, STORY_LANG, SUNG);
 
+// the quiz as a film set: the answers are real things on marble columns (scripts/story-studio.js)
+const STUDIO = [
+  {
+    set: "planets", hue: HUE[0], answer: 1,
+    en: { q: ["WHICH PLANET", "IS THE HOTTEST?"], opts: ["MERCURY", "VENUS", "MARS"], fact: ["VENUS!", "ABOUT 465 °C: ITS CLOUDS", "KEEP ALL THE HEAT IN"], ask: "Question one. Which planet is the hottest?", tell: "Venus! Its thick clouds trap the heat, so it's even hotter than Mercury." },
+    ru: { q: ["КАКАЯ ПЛАНЕТА", "САМАЯ ГОРЯЧАЯ?"], opts: ["МЕРКУРИЙ", "ВЕНЕРА", "МАРС"], fact: ["ВЕНЕРА!", "ОКОЛО 465 °C: ОБЛАКА", "НЕ ВЫПУСКАЮТ ТЕПЛО"], ask: "Вопрос первый. Какая планета самая горячая?", tell: "Венера! Густые облака не выпускают тепло, и там жарче, чем на Меркурии." },
+  },
+  {
+    set: "fruit", hue: HUE[1], answer: 0,
+    en: { q: ["FOR A BOTANIST,", "WHICH IS A BERRY?"], opts: ["BANANA", "STRAWBERRY", "RASPBERRY"], fact: ["THE BANANA!", "STRAWBERRIES AND RASPBERRIES", "ARE NOT TRUE BERRIES"], ask: "Question two. For a botanist, which one is a berry?", tell: "The banana! Strawberries and raspberries are not true berries." },
+    ru: { q: ["ЧТО ИЗ ЭТОГО ЯГОДА", "ДЛЯ БОТАНИКА?"], opts: ["БАНАН", "КЛУБНИКА", "МАЛИНА"], fact: ["БАНАН!", "А КЛУБНИКА И МАЛИНА", "НЕ НАСТОЯЩИЕ ЯГОДЫ"], ask: "Вопрос второй. Что из этого ягода для ботаника?", tell: "Банан! А клубника и малина для ботаников не настоящие ягоды." },
+  },
+  {
+    set: "metals", hue: HUE[2], answer: 2,
+    en: { q: ["WHICH METAL MELTS", "IN YOUR HAND?"], opts: ["IRON", "GOLD", "GALLIUM"], fact: ["GALLIUM!", "IT MELTS AT", "JUST 30 °C"], ask: "Last one. Which metal melts in your hand?", tell: "Gallium! It turns liquid at just thirty degrees." },
+    ru: { q: ["КАКОЙ МЕТАЛЛ", "РАСТАЕТ В РУКЕ?"], opts: ["ЖЕЛЕЗО", "ЗОЛОТО", "ГАЛЛИЙ"], fact: ["ГАЛЛИЙ!", "ОН ПЛАВИТСЯ", "УЖЕ ПРИ 30 °C"], ask: "Последний вопрос. Какой металл растает у тебя в руке?", tell: "Галлий! Он плавится уже при тридцати градусах." },
+  },
+];
+const STUDIO_WORDS = {
+  en: { ...QUIZ_WORDS.en, big: ["3 SECONDS.", "3 QUESTIONS."], hook: "Three questions, three seconds each. Can you get them all?" },
+  ru: { ...QUIZ_WORDS.ru, big: ["3 СЕКУНДЫ.", "3 ВОПРОСА."], hook: "Три вопроса, по три секунды. Ответишь на все?" },
+};
+STORIES.studio = quizScenes(STORY_LANG, STUDIO, STUDIO_WORDS[STORY_LANG]).map(({ say, en, tail, ticks, sfx, min, loop, mode = "ask", big, button, round, q, opts, answer, fact }, i) => ({
+  say, en, tail, ticks, sfx, min, loop, clean: true, look: "own",
+  world: { mode, set: STUDIO[Math.floor((i - 1) / 2)]?.set, title: big, button, round, q, opts, answer, fact },
+}));
+
 // a bedtime story, nothing to do with the game: a lighthouse that is afraid of the dark
 // (scripts/story-tale.js; its music comes from scripts/story-score.py)
 STORIES.tale = [
@@ -452,7 +480,7 @@ mkdirSync(WORK, { recursive: true });
 await speak();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const usesWorld = SCENES.some((s) => s.world);
-const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", STORY === "space" || STORY === "tale" || SONG ? `story-${STORY}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
+const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", ["space", "tale", "studio"].includes(STORY) || SONG ? `story-${STORY}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
 await ctx.route("https://story.test/**", (route) => {

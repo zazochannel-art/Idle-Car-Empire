@@ -54,6 +54,22 @@ const KINDS = {
   ],
   chitin: ["return sin(p.y * 70.0) * 0.35 + rough4(p, 40.0) * 0.5;", "c *= 1.0 + rough4(p, 14.0) * 0.8; c = mix(c, uOther, smoothstep(0.1, 0.4, rough4(p, 9.0)) * 0.5);"],
   leather: ["vec2 k = cells(p * 24.0); return rough4(p, 6.0) * 0.6 + (k.x - 0.5) * 0.25 * clamp(1.6 - foot * 24.0, 0.0, 1.0);", "c *= 1.0 + rough4(p, 5.0) * 0.35;"],
+  // black marble with bright veins
+  marble: ["return rough4(p, 2.0) * 0.1;", "float w = rough4(p, 1.1); float v = abs(rough4(p + w * 0.9, 1.3)); float u = abs(rough4(p * 1.3 + 7.0 + w, 2.4)); c *= 1.0 + w * 0.8; c = mix(c, uOther, smoothstep(0.035, 0.0, v) * 0.75 + smoothstep(0.02, 0.0, u) * 0.35);"],
+  ingot: ["return rough4(p, 2.2) * 0.6 + rough4(p, 12.0) * 0.1;", "float n = rough4(p, 3.0); c *= 1.0 + n * 0.14; r = clamp(r + n * 0.14, 0.05, 1.0);"],
+  // thick clouds, drawn out by the wind
+  venus: ["return rough4(p * vec3(1.0, 2.2, 1.0), 1.4) * 0.5;", "vec3 q = p * vec3(1.0, 2.5, 1.0); q += vec3(rough4(p, 1.1), rough4(p + 5.0, 1.3) * 0.8, rough4(p + 9.0, 1.2)) * 1.5; float w = rough4(q, 1.25); float f = rough4(q * 1.2 + 3.0, 4.0); c = mix(c, uOther, smoothstep(-0.22, 0.42, w + f * 0.4)); c *= 1.0 + f * 0.4; c = mix(c, vec3(1.0, 0.93, 0.78), smoothstep(0.12, 0.45, -w) * 0.7);"],
+  mars: [
+    "float h = rough4(p, 1.7) * 0.8 + rough4(p, 8.0) * 0.4; for (int i = 0; i < 2; i++) { float f = i == 0 ? 3.1 : 7.3; vec2 k = cells(p * f + float(i) * 5.0); float s = 0.16 + k.y * 0.2; float d = k.x / s; h += (smoothstep(1.35, 1.0, d) * smoothstep(0.75, 1.0, d) * 0.4 - smoothstep(0.95, 0.5, d) * 0.6) / f; } return h;",
+    "float n = rough4(p, 0.95) + rough4(p, 3.6) * 0.3; c *= 1.0 + rough4(p, 5.0) * 0.5; c = mix(c, uOther, smoothstep(0.03, 0.3, n)); c = mix(c, vec3(0.86, 0.6, 0.4), smoothstep(0.1, 0.42, -n) * 0.6); float ice = smoothstep(0.86, 0.91, abs(p.y) + rough4(p, 4.0) * 0.1); c = mix(c, vec3(0.95, 0.95, 0.97), ice);",
+  ],
+  // a strawberry: a shallow dimple and a seed in every cell
+  berry: [
+    "vec2 k = cells(p * vec3(6.6, 4.9, 6.6)); return rough4(p, 2.0) * 0.3 - smoothstep(0.62, 0.12, k.x) * 0.75 + smoothstep(0.15, 0.07, k.x) * 0.7;",
+    "vec2 k = cells(p * vec3(6.6, 4.9, 6.6)); float n = rough4(p, 2.0); c *= 1.0 + n * 0.4; c = mix(c, uOther, smoothstep(0.62, 1.2, p.y + n * 0.3) * 0.6); c *= 1.0 - smoothstep(0.42, 0.14, k.x) * 0.35; float seed = smoothstep(0.15, 0.11, k.x); c = mix(c, vec3(0.8, 0.52, 0.16) * (0.7 + k.y * 0.5), seed); r = mix(r, 0.5, seed);",
+  ],
+  peel: ["return rough4(p, 3.0) * 0.4 + rough4(p, 16.0) * 0.12;", "float n = rough4(p, 2.0); c *= 1.0 + n * 0.22; vec2 k = cells(p * 7.0); c = mix(c, uOther, smoothstep(0.16, 0.05, k.x) * step(0.62, k.y) * 0.75); float s = layer(p, 13.0) + layer(p, 29.0) * 0.5; c = mix(c, uOther, smoothstep(0.42, 0.55, s + n * 0.5) * 0.7); r = clamp(r + n * 0.3, 0.2, 1.0);"],
+  leaf: ["return rough4(p, 6.0) * 0.6 + rough4(p * vec3(1.0, 0.3, 1.0), 20.0) * 0.3;", "c *= 1.0 + rough4(p, 5.0) * 0.6;"],
   water: ["vec3 q = vec3(p.x, uClock * 0.5, p.z); return layer(q + vec3(uClock * 0.35, 0.0, 0.0), 0.9) * 0.9 + layer(q * vec3(1.0, 1.4, 1.7) - vec3(0.0, 0.0, uClock * 0.4), 2.2) * 0.5 + layer(q * vec3(1.5, 2.0, 1.0), 4.7) * 0.24 + layer(q, 10.0) * 0.1;", ""],
 };
 const uniformsOf = ({ scale = 1, bump = 0.05, plank = 0, other = "#000000", stretch = [1, 1, 1] }) => ({ uScale: { value: scale }, uBump: { value: bump }, uPlank: { value: plank }, uClock: { value: 0 }, uOther: { value: new THREE.Color(other) }, uStretch: { value: new THREE.Vector3(...stretch) } });
