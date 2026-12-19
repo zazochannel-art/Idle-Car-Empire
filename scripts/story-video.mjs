@@ -338,7 +338,7 @@ STORIES.tale = [
   { step: "brave", say: "Но смелый не тот, кому не страшно,", en: "But being brave doesn't mean you're not scared." },
   { step: "shine", say: "а тот, кто боится, и всё равно светит.", en: "It means you shine anyway.", tail: 0.6 },
   { step: "end", say: "Спокойной ночи, Финн.", en: "Good night, Finn.", tail: 2.4 },
-].map(({ step, ...s }) => ({ ...s, world: { step, lang: STORY_LANG }, look: step === "hook" ? "own" : "tale", clean: true, pace: 1.08 }));
+].map(({ step, ...s }) => ({ ...s, world: { step, lang: STORY_LANG }, look: "own", clean: true, pace: 1.08 }));
 /** Who speaks: the narrator is VOICE, the others are another voice, made smaller. */
 const CAST = { boat: { voice: "F1", pitch: 1.22, pace: 1.15 }, fly: { voice: "F1", pitch: 1.42, pace: 1.02 }, finn: { voice: "M3", pitch: 1.3, pace: 1.1 } };
 
