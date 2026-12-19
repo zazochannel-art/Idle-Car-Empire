@@ -4,21 +4,29 @@
 // the Supertonic model (see TTS below) and the music is the game's own.
 //   node scripts/story-video.mjs            writes e2e-results/story/idle-car-empire-story-ru.mp4
 //   STORY_LANG=en node scripts/story-video.mjs      the English one, -en.mp4
+//   STORY=sleep|rival node scripts/story-video.mjs  the other stories, idle-car-empire-story-<name>-<lang>.mp4
+//   STORY=studio ...                       the quiz as a 3D film set (scripts/story-studio.js)
 //   STILLS=1 node scripts/story-video.mjs   only e2e-results/story/stills-ru.png, one picture per scene
+//   STILLS=1.5,4,9 ...                      the same, at these seconds
 // CHROMIUM_PATH: a Chrome or Edge on this machine.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+import { SONG_NAMES, songBrief, songScenes, singSong } from "./story-song.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 const WORK = join(ROOT, "e2e-results", "story");
 const CLIPS = join(ROOT, "e2e-results", "store-screens", "video");
 // (not LANG: the shell already sets that)
 const STORY_LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
+/** junk (the first story), sleep (the factory that works at night), rival (the CEO who laughed), invite (come and play), funny (one more upgrade), date (her or the factory), city (the 3D island that grows), viral (no voice, real footage, "I started with nothing"). */
+const STORY = process.env.STORY || "junk";
+const TAG = STORY === "junk" ? "" : STORY + "-";
 /** M1 to M5 and F1 to F5 are the model's voices. */
-const VOICE = process.env.VOICE || "M1";
+const VOICE = process.env.VOICE || (SONG_NAMES.includes(STORY) ? "F1" : "M1");
 /** Supertonic 3 (huggingface.co/Supertone/supertonic-3, OpenRAIL-M: say that the voice is AI) in
  *  model/, and in runtime/ its nodejs/helper.js (github.com/supertone-inc/supertonic) next to
  *  onnxruntime-node. Not committed. */
@@ -26,14 +34,15 @@ const TTS = join(ROOT, "e2e-results", "tts");
 
 /** The words drawn inside the pictures. */
 const WORDS = {
-  ru: { dealer: "АВТОСАЛОН", canteen: "СТОЛОВАЯ", menu: ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"], total: "ИТОГО: 8$", garage: "ГАРАЖ ДЕДА", stool: "ТАБУРЕТКА", wheels: "КОЛЁСА", motor: "МОТОР", metre: "м", bang: "БАХ!", download: "СКАЧАТЬ" },
-  en: { dealer: "CAR DEALER", canteen: "CANTEEN", menu: ["Soup ........ $3", "Burger ...... $4", "Juice ....... $1"], total: "TOTAL: $8", garage: "GRANDPA'S GARAGE", stool: "STOOL", wheels: "WHEELS", motor: "MOTOR", metre: "m", bang: "BOOM!", download: "DOWNLOAD" },
+  ru: { dealer: "АВТОСАЛОН", canteen: "СТОЛОВАЯ", menu: ["Борщ ........ 3$", "Котлета ..... 4$", "Компот ...... 1$"], total: "ИТОГО: 8$", hours: "8 ЧАСОВ", haha: "ХА-ХА-ХА!", garage: "ГАРАЖ ДЕДА", stool: "ТАБУРЕТКА", wheels: "КОЛЁСА", motor: "МОТОР", metre: "м", bang: "БАХ!", download: "СКАЧАТЬ", splash: "ПЛЮХ!", level: "УРОВЕНЬ", locale: "ru-RU", mark: "Idle Car Empire · Google Play" },
+  en: { dealer: "CAR DEALER", canteen: "CANTEEN", menu: ["Soup ........ $3", "Burger ...... $4", "Juice ....... $1"], total: "TOTAL: $8", hours: "8 HOURS", haha: "HA-HA-HA!", garage: "GRANDPA'S GARAGE", stool: "STOOL", wheels: "WHEELS", motor: "MOTOR", metre: "m", bang: "BOOM!", download: "DOWNLOAD", splash: "SPLASH!", level: "LEVEL", locale: "en-US", mark: "Idle Car Empire · Google Play" },
 };
 
 /** `big` is a headline shown instead of the caption, `full` fills the screen with the clip.
  *  `say` is what the voice reads and the caption shows; `voice` replaces it where the voice would
  *  mispronounce. `clip` is filmed gameplay shown on a phone, from `from` seconds. */
-const SCENES = [
+const STORIES = {};
+STORIES.junk = [
   // the hook: the crash, then what came out of it, both with a headline that reads with the sound off
   { art: "crash", big: ["ИЗ ЭТОГО", "ХЛАМА…"], bigEn: ["FROM THIS", "JUNK…"], say: "Из этого хлама", en: "From this pile of junk", sfx: "boom", min: 1.4 },
   { clip: "growth/now", full: true, big: ["…ВЫРОС", "АВТОЗАВОД?!"], bigEn: ["…CAME A", "CAR FACTORY?!"], say: "вырос целый автозавод?!", en: "came a whole car factory?!", sfx: "boom", min: 1.8 },
@@ -57,16 +66,404 @@ const SCENES = [
   { art: "bike", say: "Настоящей машины у тебя всё ещё нет.", en: "You still don't have a real car." },
   { art: "logo", say: "Зато ты создал игру Idle Car Empire!", en: "But you made a game: Idle Car Empire!", voice: "Зато ты создал игру Айдл Кар Эмпайр!", sfx: "fanfare", tail: 0.4 },
   { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
-].map((s) => (STORY_LANG === "en" ? { ...s, say: s.en, voice: undefined, big: s.bigEn } : s));
+];
+
+// the factory that works while you sleep
+STORIES.sleep = [
+  { art: "night", big: ["8 ЧАСОВ", "СНА…"], bigEn: ["8 HOURS", "OF SLEEP…"], say: "Восемь часов сна", en: "Eight hours of sleep", sfx: "boom", min: 1.4 },
+  { clip: "offline/back", from: 4.6, full: true, big: ["…И $617 МЛН", "НА СЧЁТУ?!"], bigEn: ["…AND $617M", "IN THE BANK?!"], say: "и шестьсот семнадцать миллионов на счёте?!", en: "and six hundred seventeen million in the bank?!", sfx: "coins", min: 1.9 },
+  { art: "night", say: "Вечером ты закрываешь игру и ложишься спать.", en: "In the evening you close the game and go to bed." },
+  { art: "clock", say: "Часы тикают, а тебе снятся сны.", en: "The clock ticks while you dream." },
+  { clip: "tour/tour", emoji: "🏭", from: 5, say: "А завод в это время не спит.", en: "Meanwhile, your factory never sleeps." },
+  { clip: "winter/night", emoji: "🌙", say: "Конвейер гудит, грузовики едут, машины продаются.", en: "The line hums, the trucks roll, the cars sell." },
+  { art: "morning", label: "$617M", say: "Утром ты берёшь телефон…", en: "In the morning you pick up your phone…" },
+  { clip: "offline/back", emoji: "💰", from: 4.6, say: "и видишь шестьсот семнадцать миллионов долларов.", en: "and see six hundred seventeen million dollars.", sfx: "coins" },
+  { art: "zeros", say: "Ты пересчитываешь нули три раза.", en: "You count the zeros three times." },
+  { art: "dream", say: "Лучшая работа на свете: спишь, а деньги идут.", en: "The best job ever: you sleep and the money keeps coming.", sfx: "ding" },
+  { art: "logo", say: "Это Idle Car Empire, завод, который работает без тебя!", en: "This is Idle Car Empire, the factory that works without you!", voice: "Это Айдл Кар Эмпайр, завод, который работает без тебя!", sfx: "fanfare", tail: 0.4 },
+  { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
+];
+
+// "one more upgrade and then bed"
+STORIES.funny = [
+  { art: "phonebed", big: ["«ЕЩЁ ОДИН", "АПГРЕЙД…»"], bigEn: ["“ONE MORE", "UPGRADE…”"], say: "Ещё один апгрейд, и спать.", en: "One more upgrade, then I sleep.", sfx: "ding", min: 1.8 },
+  { clip: "research/lab", emoji: "🔬", from: 2, say: "Апгрейд куплен. Ладно, ещё один.", en: "Upgrade bought. Okay, just one more.", sfx: "coins" },
+  { art: "clock", label: "3:00", say: "Три часа ночи.", en: "It's three in the morning." },
+  { clip: "tour/tour", emoji: "👀", from: 5, say: "Но конвейер сам себя не проверит!", en: "But the assembly line won't watch itself!" },
+  { art: "mom", say: "Мама кричит: ты ещё не спишь?!", en: "Mom yells: are you still awake?!", sfx: "boom" },
+  { art: "phonebed", say: "Мам, у меня производство!", en: "Mom, I have a factory to run!" },
+  { art: "slipper", say: "И тут прилетает тапок.", en: "And then comes the slipper.", sfx: "crash", min: 2 },
+  { art: "desk", say: "Утром начальник спрашивает: почему ты спишь на работе?", en: "Next morning your boss asks: why are you sleeping at work?" },
+  { art: "desk", awake: true, emoji: "😎", say: "А ты ему: у меня ночная смена на моём заводе!", en: "And you say: I work night shifts at my own factory!", sfx: "fanfare" },
+  { art: "logo", say: "Idle Car Empire. Осторожно, затягивает!", en: "Idle Car Empire. Warning: very addictive!", voice: "Айдл Кар Эмпайр. Осторожно, затягивает!", tail: 0.3 },
+  { art: "play", say: "Бесплатно в Google Play. Тапок в комплект не входит.", en: "Free on Google Play. Slipper not included.", voice: "Бесплатно в Гугл Плей. Тапок в комплект не входит.", tail: 1.6 },
+];
+
+// from a garage to an empire, as a 3D miniature (scripts/story-world.js); the game's own pictures
+// come in before the end, so nobody takes the miniature for the game
+STORIES.city = [
+  { world: 5, built: true, swoop: true, night: [0.75, 0.75], big: ["ОТ $0 ДО", "$1 000 000 000"], bigEn: ["FROM $0 TO", "$1,000,000,000"], say: "От нуля до миллиарда!", en: "From zero to a billion!", sfx: "boom", min: 2 },
+  { world: 1, cut: true, money: [0, 250], level: [1, 3], say: "Всё начинается с маленького гаража.", en: "It all starts in a tiny garage.", sfx: "pops", min: 2.2 },
+  { world: 2, money: [250, 12_000], level: [3, 12], say: "Первый конвейер. Первые деньги.", en: "First assembly line. First money.", sfx: "coins", min: 2.2 },
+  { world: 3, money: [12_000, 480_000], level: [12, 27], say: "Цех! Ещё цех! И ещё один!", en: "A plant! Another! And another!", sfx: "pops", min: 2.6 },
+  { world: 4, money: [480_000, 25_000_000], level: [27, 58], say: "Грузовики, порт и корабли по всему миру.", en: "Trucks, a port, ships around the world.", sfx: "coins", min: 2.8 },
+  { world: 5, night: [0, 1], money: [25_000_000, 1_000_000_000], level: [58, 99], say: "Ночь. А твоя империя не спит. Миллиард!", en: "Night falls. Your empire never sleeps. A billion!", sfx: "fanfare", min: 3.4 },
+  { clip: "tour/tour", full: true, from: 5, say: "А вот так ты строишь это в игре.", en: "And this is how you build it in the game." },
+  { world: 6, night: [1, 1], end: true, say: "Idle Car Empire. Бесплатно в Google Play.", en: "Idle Car Empire. Free on Google Play.", voice: "Айдл Кар Эмпайр. Бесплатно в Гугл Плей.", sfx: "fanfare", tail: 1.8 },
+].map((s) => ({ look: "world", ...s }));
+
+// "I started with nothing…": a retention-first Short made only of the game's own filmed footage, no
+// voice: big captions, quick cuts on the music's beat, a riser into the reveal, and an ending that
+// cuts back into the opening. English only: STORY=viral STORY_LANG=en. `beats` is the length in beats
+// of the game's music (84 bpm); `keep` leaves a caption standing across cuts; `clean` draws no shading
+// over the footage.
+const BEAT = 60 / 84;
+STORIES.viral = [
+  { clip: "offline/back", from: 3.9, beats: 3, loop: true, big: ["I THOUGHT THIS", "WOULD BE EASY…"], sfx: ["boom", "coins"] },
+  { clip: "growth/start", from: 0.3, beats: 2, big: ["JUST ONE LITTLE", "FACTORY…"], sfx: "pop" },
+  { clip: "rival/story", from: 0.7, beats: 2, big: ["JUST ONE LITTLE", "FACTORY…"], keep: true, sfx: "pop" },
+  { clip: "research/lab", from: 2.2, beats: 1.5, big: ["WHY IS THIS GETTING", "SO ADDICTIVE?!"], sfx: ["boom", "pop"] },
+  { clip: "tour/tour", from: 5.2, beats: 1, big: ["WHY IS THIS GETTING", "SO ADDICTIVE?!"], keep: true, sfx: "pop" },
+  { clip: "growth/now", from: 0.6, beats: 1, big: ["WHY IS THIS GETTING", "SO ADDICTIVE?!"], keep: true, sfx: "pop" },
+  { clip: "research/line", from: 1.2, beats: 1.5, big: ["WHY IS THIS GETTING", "SO ADDICTIVE?!"], keep: true, sfx: ["pop", "riser"] },
+  { clip: "winter/summer", from: 0.4, beats: 1, big: ["WHY IS THIS GETTING", "SO ADDICTIVE?!"], keep: true, sfx: "pop" },
+  { clip: "short/map", from: 0.8, beats: 1.5, big: ["WAIT… I BUILT", "ALL THIS?!"], sfx: ["boom", "fanfare"] },
+  { clip: "race/follow", from: 3.6, beats: 1.5, big: ["WAIT… I BUILT", "ALL THIS?!"], keep: true, sfx: "pop" },
+  { clip: "winter/night", from: 0.6, beats: 1.5, big: ["WAIT… I BUILT", "ALL THIS?!"], keep: true, sfx: "pop" },
+  { clip: "short/race", from: 1.2, beats: 1.5, big: ["WAIT… I BUILT", "ALL THIS?!"], keep: true, sfx: "pop" },
+  { clip: "offline/back", from: 9.6, beats: 4.5, big: ["OK… JUST ONE", "MORE UPGRADE."], mark: true, sfx: "pop" },
+].map((s) => ({ full: true, clean: true, silent: true, say: "", min: s.beats * BEAT, bigEn: s.big, en: "", ...s }));
+
+// how small we are: from the Earth to the Milky Way in one pull back, and home again (scripts/story-space.js).
+// Sizes: Jupiter holds about 1,300 Earths by volume, the Sun 1.3 million; Betelgeuse is put at 640 to
+// 880 times the Sun's width, and even the smallest would reach past the Earth's orbit.
+const SPACE_WORDS = {
+  en: {
+    units: { km: "km", mn: "million km", bn: "billion km", ly: "light-years", mnly: "million light-years", locale: "en-US" },
+    names: { earth: "Earth", jupiter: "Jupiter", sun: "the Sun", you: "you" },
+    steps: [
+      ["YOU ARE HERE", "", "You are here. Now watch how small you really are."],
+      ["JUPITER", "1,300 Earths", "This is Jupiter. As big as one thousand three hundred Earths."],
+      ["THE SUN", "1,300,000 Earths", "This is the Sun. One point three million Earths."],
+      ["BETELGEUSE", "about 700× wider than the Sun", "And this is Betelgeuse. In place of our Sun, it would swallow the Earth.", "And this is Beetlejuice. In place of our Sun, it would swallow the Earth."],
+      ["THE MILKY WAY", "100+ billion stars", "Just one of more than a hundred billion stars in our galaxy."],
+      ["STILL WORRIED?", "", "So, are you still worried about Monday?"],
+    ],
+  },
+  ru: {
+    units: { km: "км", mn: "млн км", bn: "млрд км", ly: "св. лет", mnly: "млн св. лет", locale: "ru-RU" },
+    names: { earth: "Земля", jupiter: "Юпитер", sun: "Солнце", you: "ты" },
+    steps: [
+      ["ТЫ ЗДЕСЬ", "", "Ты здесь. А теперь смотри, какой ты маленький."],
+      ["ЮПИТЕР", "1 300 таких, как Земля", "Это Юпитер. Он как тысяча триста таких планет, как Земля."],
+      ["СОЛНЦЕ", "1 300 000 таких, как Земля", "Это Солнце. Миллион триста тысяч таких, как Земля."],
+      ["БЕТЕЛЬГЕЙЗЕ", "примерно в 700 раз шире Солнца", "А это Бетельгейзе. На месте Солнца она проглотила бы Землю."],
+      ["МЛЕЧНЫЙ ПУТЬ", "больше 100 миллиардов звёзд", "И это лишь одна из сотни с лишним миллиардов звёзд нашей галактики."],
+      ["ВСЁ ЕЩЁ ПЕРЕЖИВАЕШЬ?", "", "Ну что, всё ещё переживаешь из-за понедельника?"],
+    ],
+  },
+};
+STORIES.space = SPACE_WORDS[STORY_LANG].steps.map(([name, fact, say, voice], step) => ({
+  world: { step, words: { name, fact, units: SPACE_WORDS[STORY_LANG].units, ...SPACE_WORDS[STORY_LANG].names } },
+  look: "space",
+  clean: true,
+  quiet: true,
+  say,
+  en: say,
+  voiceEn: voice,
+  pace: 1.12,
+  min: [2.6, 3.8, 3.6, 5, 4.4, 4.2][step],
+  tail: [0, 0.5, 0.6, 0.6, 0.5, 0.5][step],
+}));
+
+// a quick general-knowledge quiz with a countdown, nothing to do with the game: a Short that people
+// answer in the comments. Each card has its Russian words in `ru`; STORY=quiz STORY_LANG=en|ru.
+const HUE = [["#3b2a8c", "#14103a"], ["#0f6b8c", "#0a1a3a"], ["#8c2a6b", "#2a0f3a"]];
+const Q = [
+  {
+    emoji: "🍯", hue: HUE[0], answer: 1,
+    en: { q: ["WHICH FOOD", "ALMOST NEVER", "GOES BAD?"], opts: ["MILK", "HONEY", "BREAD"], fact: ["HONEY!", "IT BARELY HOLDS WATER,", "SO IT HARDLY SPOILS"], ask: "Question one. Which food almost never goes bad?", tell: "Honey! It barely holds any water, so it hardly ever spoils." },
+    ru: { q: ["КАКАЯ ЕДА", "ПОЧТИ НИКОГДА", "НЕ ПОРТИТСЯ?"], opts: ["МОЛОКО", "МЁД", "ХЛЕБ"], fact: ["МЁД!", "В НЁМ ПОЧТИ НЕТ ВОДЫ,", "ПОЭТОМУ ОН НЕ ПОРТИТСЯ"], ask: "Вопрос первый. Какая еда почти никогда не портится?", tell: "Мёд! В нём почти нет воды, поэтому он почти не портится." },
+  },
+  {
+    emoji: "🐙", hue: HUE[1], answer: 1,
+    en: { q: ["HOW MANY HEARTS", "DOES AN OCTOPUS", "HAVE?"], opts: ["ONE", "THREE", "EIGHT"], fact: ["THREE!", "AND ITS BLOOD IS BLUE"], ask: "Question two. How many hearts does an octopus have?", tell: "Three! And its blood is blue." },
+    ru: { q: ["СКОЛЬКО СЕРДЕЦ", "У ОСЬМИНОГА?"], opts: ["ОДНО", "ТРИ", "ВОСЕМЬ"], fact: ["ТРИ!", "И КРОВЬ У НЕГО СИНЯЯ"], ask: "Вопрос второй. Сколько сердец у осьминога?", tell: "Три! И кровь у него синяя." },
+  },
+  {
+    emoji: "🪐", hue: HUE[2], answer: 0,
+    en: { q: ["WHICH IS LONGER?", "A DAY ON VENUS", "OR A YEAR THERE?"], opts: ["THE DAY", "THE YEAR", "THE SAME"], fact: ["THE DAY!", "243 EARTH DAYS", "VS A 225-DAY YEAR"], ask: "Last one. Which is longer, a day on Venus, or a year on Venus?", tell: "The day! Two hundred forty three Earth days, against a year of two hundred twenty five." },
+    ru: { q: ["ЧТО ДЛИННЕЕ?", "СУТКИ НА ВЕНЕРЕ", "ИЛИ ГОД ТАМ?"], opts: ["СУТКИ", "ГОД", "ОДИНАКОВО"], fact: ["СУТКИ!", "243 ЗЕМНЫХ ДНЯ", "ПРОТИВ ГОДА В 225 ДНЕЙ"], ask: "Последний вопрос. Что длиннее: сутки на Венере или год на Венере?", tell: "Сутки! Двести сорок три земных дня против года в двести двадцать пять." },
+  },
+];
+const QUIZ_WORDS = {
+  en: { think: "THINK FAST…", sub: "3 QUESTIONS", big: ["CAN YOU GET", "3 OUT OF 3?"], hook: "Quick quiz. Can you get three out of three?", end: ["WHAT'S", "YOUR SCORE?"], button: "COMMENT YOUR SCORE", endSay: "What's your score? Tell me in the comments." },
+  ru: { think: "ДУМАЙ БЫСТРЕЕ…", sub: "3 ВОПРОСА", big: ["СМОЖЕШЬ", "3 ИЗ 3?"], hook: "Быстрая викторина. Сможешь ответить на все три?", end: ["КАКОЙ", "У ТЕБЯ СЧЁТ?"], button: "ПИШИ СЧЁТ В КОММЕНТАРИЯХ", endSay: "Какой у тебя счёт? Напиши в комментариях." },
+};
+const quizScenes = (lang, rounds = Q, w = QUIZ_WORDS[lang], introEmoji = "🧠") => {
+  return [
+    { mode: "intro", hue: rounds[0].hue, emoji: introEmoji, sub: w.sub, big: w.big, bigEn: w.big, say: w.hook, en: w.hook, sfx: "boom", min: 2.4 },
+    ...rounds.flatMap((q, i) => {
+      const c = q[lang];
+      const base = { round: i + 1 + " / 3", emoji: q.emoji, flag: q.flag, pet: q.pet, q: c.q, opts: c.opts, answer: q.answer, hue: q.hue, think: w.think };
+      return [
+        { ...base, say: c.ask, en: c.ask, tail: 3, ticks: 3, sfx: "pop" },
+        { ...base, mode: "reveal", fact: c.fact, say: c.tell, en: c.tell, tail: i === 2 ? 0.4 : 0.3, sfx: "fanfare" },
+      ];
+    }),
+    { mode: "outro", hue: rounds[2].hue, emoji: "👇", button: w.button, big: w.end, bigEn: w.end, say: w.endSay, en: w.endSay, tail: 0.6, sfx: "ding", loop: true },
+  ].map((s) => ({ art: "quiz", clean: true, ...s }));
+};
+STORIES.quiz = quizScenes(STORY_LANG);
+
+// the same card, with flags to guess
+const FLAGS = [
+  {
+    flag: "jp", hue: HUE[1], answer: 2,
+    en: { q: ["WHOSE FLAG", "IS THIS?"], opts: ["BANGLADESH", "PALAU", "JAPAN"], fact: ["JAPAN!", "“NIPPON” MEANS", "“ORIGIN OF THE SUN”"], ask: "Round one. Whose flag is this?", tell: "Japan! Nippon means origin of the sun." },
+    ru: { q: ["ЧЕЙ ЭТО", "ФЛАГ?"], opts: ["БАНГЛАДЕШ", "ПАЛАУ", "ЯПОНИЯ"], fact: ["ЯПОНИЯ!", "«НИППОН» ЗНАЧИТ", "«ИСТОК СОЛНЦА»"], ask: "Первый флаг. Чей это флаг?", tell: "Япония! Ниппон значит исток солнца." },
+  },
+  {
+    flag: "nl", hue: HUE[0], answer: 1,
+    en: { q: ["WHOSE FLAG", "IS THIS?"], opts: ["LUXEMBOURG", "NETHERLANDS", "RUSSIA"], fact: ["NETHERLANDS!", "LUXEMBOURG'S IS ALMOST", "THE SAME, LIGHTER BLUE"], ask: "Round two. Whose flag is this?", tell: "The Netherlands! Luxembourg's flag is almost the same, just with a lighter blue." },
+    ru: { q: ["ЧЕЙ ЭТО", "ФЛАГ?"], opts: ["ЛЮКСЕМБУРГ", "НИДЕРЛАНДЫ", "РОССИЯ"], fact: ["НИДЕРЛАНДЫ!", "У ЛЮКСЕМБУРГА ПОЧТИ ТАКОЙ,", "НО СИНИЙ СВЕТЛЕЕ"], ask: "Второй флаг. Чей это флаг?", tell: "Нидерланды! У Люксембурга почти такой же флаг, только синий светлее." },
+  },
+  {
+    flag: "it", hue: HUE[2], answer: 0,
+    en: { q: ["LAST FLAG.", "WHOSE IS IT?"], opts: ["ITALY", "IRELAND", "IVORY COAST"], fact: ["ITALY!", "IRELAND HAS ORANGE,", "IVORY COAST IS MIRRORED"], ask: "Last one. Whose flag is this?", tell: "Italy! Ireland has orange instead of red, and the Ivory Coast flag is the mirror image." },
+    ru: { q: ["ПОСЛЕДНИЙ.", "ЧЕЙ ФЛАГ?"], opts: ["ИТАЛИЯ", "ИРЛАНДИЯ", "КОТ-Д'ИВУАР"], fact: ["ИТАЛИЯ!", "У ИРЛАНДИИ ОРАНЖЕВЫЙ,", "У КОТ-Д'ИВУАРА ЗЕРКАЛЬНЫЙ"], ask: "Последний флаг. Чей это флаг?", tell: "Италия! У Ирландии вместо красного оранжевый, а флаг Кот-д'Ивуара зеркальный." },
+  },
+];
+const FLAG_WORDS = {
+  en: { ...QUIZ_WORDS.en, sub: "3 FLAGS", big: ["GUESS THE", "FLAG!"], hook: "Guess the flag. Can you get all three?" },
+  ru: { ...QUIZ_WORDS.ru, sub: "3 ФЛАГА", big: ["УГАДАЙ", "ФЛАГ!"], hook: "Угадай флаг. Сможешь все три?" },
+};
+STORIES.flags = quizScenes(STORY_LANG, FLAGS, FLAG_WORDS[STORY_LANG], "🌍");
+
+// two harder rounds: the world (STORY=hard) and nature (STORY=wild)
+const HOT = [["#a3341f", "#2b0a12"], ["#8a5a12", "#24110a"], ["#5b2aa8", "#160a33"]];
+const JUNGLE = [["#0b6f8f", "#04182c"], ["#2f7d3a", "#08200f"], ["#a86a1c", "#2c1407"]];
+const HARD = [
+  {
+    emoji: "🕐", hue: HOT[0], answer: 2,
+    en: { q: ["WHICH COUNTRY HAS", "THE MOST", "TIME ZONES?"], opts: ["RUSSIA", "USA", "FRANCE"], fact: ["FRANCE: 12!", "ITS TERRITORIES SPAN", "THE GLOBE. RUSSIA HAS 11"], ask: "Question one. Which country has the most time zones?", tell: "France! Twelve, thanks to its territories around the world. Russia has eleven." },
+    ru: { q: ["У КАКОЙ СТРАНЫ", "БОЛЬШЕ ВСЕГО", "ЧАСОВЫХ ПОЯСОВ?"], opts: ["РОССИЯ", "США", "ФРАНЦИЯ"], fact: ["ФРАНЦИЯ: 12!", "ЕЁ ТЕРРИТОРИИ ПО ВСЕМУ", "МИРУ. У РОССИИ 11"], ask: "Вопрос первый. У какой страны больше всего часовых поясов?", tell: "Франция! Двенадцать: её территории по всему миру. У России одиннадцать." },
+  },
+  {
+    emoji: "⏳", hue: HOT[1], answer: 0,
+    en: { q: ["WHICH OF THESE", "IS THE OLDEST?"], opts: ["OXFORD UNIVERSITY", "MACHU PICCHU", "THE AZTEC CAPITAL"], fact: ["OXFORD!", "TEACHING SINCE 1096,", "200+ YEARS EARLIER"], ask: "Question two. Which of these is the oldest?", tell: "Oxford! They were teaching there more than two hundred years before the Aztec capital." },
+    ru: { q: ["ЧТО ИЗ ЭТОГО", "САМОЕ СТАРОЕ?"], opts: ["ОКСФОРД", "МАЧУ-ПИКЧУ", "СТОЛИЦА АЦТЕКОВ"], fact: ["ОКСФОРД!", "ТАМ УЧАТ С 1096 ГОДА,", "НА 200+ ЛЕТ РАНЬШЕ"], ask: "Вопрос второй. Что из этого самое старое?", tell: "Оксфорд! Он на двести с лишним лет старше столицы ацтеков." },
+  },
+  {
+    emoji: "🌍", hue: HOT[2], answer: 1,
+    en: { q: ["WHICH PLANET IS", "CLOSEST TO EARTH", "ON AVERAGE?"], opts: ["VENUS", "MERCURY", "MARS"], fact: ["MERCURY!", "VENUS COMES CLOSER, BUT", "SPENDS LONG FAR AWAY"], ask: "Last one. Which planet is closest to Earth, on average?", tell: "Mercury! Venus comes closer, but then it spends a long time far away." },
+    ru: { q: ["КАКАЯ ПЛАНЕТА", "В СРЕДНЕМ БЛИЖЕ", "ВСЕГО К ЗЕМЛЕ?"], opts: ["ВЕНЕРА", "МЕРКУРИЙ", "МАРС"], fact: ["МЕРКУРИЙ!", "ВЕНЕРА ПОДХОДИТ БЛИЖЕ,", "НО ДОЛГО БЫВАЕТ ДАЛЕКО"], ask: "Последний вопрос. Какая планета в среднем ближе всего к Земле?", tell: "Меркурий! Венера подходит ближе, но потом долго остаётся далеко." },
+  },
+];
+const WILD = [
+  {
+    emoji: "🦈", hue: JUNGLE[0], answer: 0,
+    en: { q: ["HOW MANY BONES", "DOES A SHARK", "HAVE?"], opts: ["ZERO", "ABOUT 200", "ABOUT 1,000"], fact: ["ZERO!", "ITS SKELETON IS CARTILAGE,", "LIKE YOUR EARS"], ask: "Question one. How many bones does a shark have?", tell: "Zero! Its whole skeleton is cartilage, like your ears." },
+    ru: { q: ["СКОЛЬКО КОСТЕЙ", "У АКУЛЫ?"], opts: ["НИ ОДНОЙ", "ОКОЛО 200", "ОКОЛО 1000"], fact: ["НИ ОДНОЙ!", "СКЕЛЕТ ИЗ ХРЯЩА,", "КАК ТВОИ УШИ"], ask: "Вопрос первый. Сколько костей у акулы?", tell: "Ни одной! Весь скелет из хряща, как твои уши." },
+  },
+  {
+    emoji: "🧊", hue: JUNGLE[1], answer: 1,
+    en: { q: ["WHICH ANIMAL", "POOPS CUBES?"], opts: ["KOALA", "WOMBAT", "PLATYPUS"], fact: ["THE WOMBAT!", "REAL LITTLE CUBES,", "UP TO 100 A DAY"], ask: "Question two. Which animal poops cubes?", tell: "The wombat! Real little cubes, up to a hundred a day." },
+    ru: { q: ["КТО КАКАЕТ", "КУБИКАМИ?"], opts: ["КОАЛА", "ВОМБАТ", "УТКОНОС"], fact: ["ВОМБАТ!", "НАСТОЯЩИЕ КУБИКИ,", "ДО 100 В ДЕНЬ"], ask: "Вопрос второй. Какое животное какает кубиками?", tell: "Вомбат! Настоящие кубики, до ста штук в день." },
+  },
+  {
+    emoji: "🏜️", hue: JUNGLE[2], answer: 2,
+    en: { q: ["WHAT IS THE", "LARGEST DESERT", "ON EARTH?"], opts: ["SAHARA", "GOBI", "ANTARCTICA"], fact: ["ANTARCTICA!", "A DESERT MEANS ALMOST", "NO RAIN OR SNOW, NOT HEAT"], ask: "Last one. What is the largest desert on Earth?", tell: "Antarctica! A desert is about how little rain or snow falls, not about heat." },
+    ru: { q: ["КАКАЯ ПУСТЫНЯ", "САМАЯ БОЛЬШАЯ", "НА ЗЕМЛЕ?"], opts: ["САХАРА", "ГОБИ", "АНТАРКТИДА"], fact: ["АНТАРКТИДА!", "В ПУСТЫНЕ МАЛО ОСАДКОВ,", "А ЖАРА НЕ ОБЯЗАТЕЛЬНА"], ask: "Последний вопрос. Какая пустыня самая большая на Земле?", tell: "Антарктида! В пустыне мало осадков, а жара не обязательна." },
+  },
+];
+const HARD_WORDS = {
+  en: { ...QUIZ_WORDS.en, sub: "HARD MODE", big: ["YOU WON'T", "GET ALL 3!"], hook: "Hard mode. I bet you won't get all three." },
+  ru: { ...QUIZ_WORDS.ru, sub: "СЛОЖНЫЙ УРОВЕНЬ", big: ["3 ИЗ 3?", "СПОРИМ, НЕТ!"], hook: "Сложный уровень. Спорим, не ответишь на все три?" },
+};
+const WILD_WORDS = {
+  en: { ...QUIZ_WORDS.en, sub: "HARD MODE: NATURE", big: ["ONLY EXPERTS", "GET 3 OUT OF 3"], hook: "Nature quiz, hard mode. Can you get all three?" },
+  ru: { ...QUIZ_WORDS.ru, sub: "ПРИРОДА: СЛОЖНО", big: ["3 ИЗ 3?", "ТОЛЬКО ЗНАТОКИ"], hook: "Природа, сложный уровень. Ответишь на все три?" },
+};
+STORIES.hard = quizScenes(STORY_LANG, HARD, HARD_WORDS[STORY_LANG], "🔥");
+STORIES.wild = quizScenes(STORY_LANG, WILD, WILD_WORDS[STORY_LANG], "🤯");
+
+// the quiz as a cartoon: every animal acts out its answer (scripts/story-toon.js)
+const TOON = [
+  {
+    pet: "flamingo", answer: 2,
+    en: { q: ["WHY ARE", "FLAMINGOS PINK?"], opts: ["BORN THAT WAY", "THE HOT SUN", "THEIR FOOD"], fact: ["THEIR FOOD!", "BORN GRAY. SHRIMP AND", "ALGAE TURN THEM PINK"], ask: "Question one. Why are flamingos pink?", tell: "Their food! They are born gray, then shrimp and algae turn them pink." },
+    ru: { q: ["ПОЧЕМУ", "ФЛАМИНГО РОЗОВЫЕ?"], opts: ["ТАК РОДИЛИСЬ", "ИЗ-ЗА СОЛНЦА", "ИЗ-ЗА ЕДЫ"], fact: ["ИЗ-ЗА ЕДЫ!", "РОЖДАЮТСЯ СЕРЫМИ, РОЗОВЕЮТ", "ОТ РАЧКОВ И ВОДОРОСЛЕЙ"], ask: "Вопрос первый. Почему фламинго розовые?", tell: "Из-за еды! Рождаются серыми, а розовеют от рачков и водорослей." },
+  },
+  {
+    pet: "giraffe", answer: 0,
+    en: { q: ["HOW MANY BONES IN", "A GIRAFFE'S NECK?"], opts: ["7", "14", "25"], fact: ["ONLY 7!", "THE SAME AS YOU,", "JUST MUCH BIGGER"], ask: "Question two. How many bones are in a giraffe's neck?", tell: "Only seven! The same as you, just much, much bigger." },
+    ru: { q: ["СКОЛЬКО КОСТЕЙ", "В ШЕЕ ЖИРАФА?"], opts: ["7", "14", "25"], fact: ["ВСЕГО 7!", "КАК У ТЕБЯ, ТОЛЬКО", "НАМНОГО БОЛЬШЕ"], ask: "Вопрос второй. Сколько костей в шее жирафа?", tell: "Всего семь! Как и у тебя, только намного больше." },
+  },
+  {
+    pet: "bear", answer: 1,
+    en: { q: ["WHAT COLOR IS A", "POLAR BEAR'S SKIN?"], opts: ["WHITE", "BLACK", "PINK"], fact: ["BLACK!", "AND THE FUR IS NOT WHITE,", "IT IS SEE-THROUGH"], ask: "Last one. What color is a polar bear's skin?", tell: "Black! And the fur isn't even white, it's see-through." },
+    ru: { q: ["КАКОГО ЦВЕТА КОЖА", "У БЕЛОГО МЕДВЕДЯ?"], opts: ["БЕЛАЯ", "ЧЁРНАЯ", "РОЗОВАЯ"], fact: ["ЧЁРНАЯ!", "А ШЕРСТЬ НЕ БЕЛАЯ,", "ОНА ПРОЗРАЧНАЯ"], ask: "Последний вопрос. Какого цвета кожа у белого медведя?", tell: "Чёрная! А шерсть на самом деле не белая, а прозрачная." },
+  },
+];
+const TOON_WORDS = {
+  en: { ...QUIZ_WORDS.en, big: ["ANIMAL QUIZ!", "3 OUT OF 3?"], hook: "Animal quiz! Can you get all three?" },
+  ru: { ...QUIZ_WORDS.ru, big: ["КТО УМНЕЕ СОВЫ?", "3 ИЗ 3?"], hook: "Викторина про зверей! Сможешь ответить на все три?" },
+};
+STORIES.toon = quizScenes(STORY_LANG, TOON, TOON_WORDS[STORY_LANG]).map(({ big, bigEn: _, emoji: __, ...s }) => ({ ...s, art: "quizToon", title: big }));
+
+// songs for small children (scripts/story-song.mjs; the pictures are in story-bus.js, story-train.js, story-sea.js)
+const SONG = SONG_NAMES.includes(STORY);
+const SUNG = STORY !== "bus" || process.env.SUNG === "1" || !!process.env.RECORD;
+if (SONG) STORIES[STORY] = songScenes(STORY, STORY_LANG, SUNG);
+
+// the quiz as a film set: the answers are real things on marble columns (scripts/story-studio.js)
+const STUDIO = [
+  {
+    set: "planets", hue: HUE[0], answer: 1,
+    en: { q: ["WHICH PLANET", "IS THE HOTTEST?"], opts: ["MERCURY", "VENUS", "MARS"], fact: ["VENUS!", "ABOUT 465 °C: ITS CLOUDS", "KEEP ALL THE HEAT IN"], ask: "Question one. Which planet is the hottest?", tell: "Venus! Its thick clouds trap the heat, so it's even hotter than Mercury." },
+    ru: { q: ["КАКАЯ ПЛАНЕТА", "САМАЯ ГОРЯЧАЯ?"], opts: ["МЕРКУРИЙ", "ВЕНЕРА", "МАРС"], fact: ["ВЕНЕРА!", "ОКОЛО 465 °C: ОБЛАКА", "НЕ ВЫПУСКАЮТ ТЕПЛО"], ask: "Вопрос первый. Какая планета самая горячая?", tell: "Венера! Густые облака не выпускают тепло, и там жарче, чем на Меркурии." },
+  },
+  {
+    set: "fruit", hue: HUE[1], answer: 0,
+    en: { q: ["FOR A BOTANIST,", "WHICH IS A BERRY?"], opts: ["BANANA", "STRAWBERRY", "RASPBERRY"], fact: ["THE BANANA!", "STRAWBERRIES AND RASPBERRIES", "ARE NOT TRUE BERRIES"], ask: "Question two. For a botanist, which one is a berry?", tell: "The banana! Strawberries and raspberries are not true berries." },
+    ru: { q: ["ЧТО ИЗ ЭТОГО ЯГОДА", "ДЛЯ БОТАНИКА?"], opts: ["БАНАН", "КЛУБНИКА", "МАЛИНА"], fact: ["БАНАН!", "А КЛУБНИКА И МАЛИНА", "НЕ НАСТОЯЩИЕ ЯГОДЫ"], ask: "Вопрос второй. Что из этого ягода для ботаника?", tell: "Банан! А клубника и малина для ботаников не настоящие ягоды." },
+  },
+  {
+    set: "metals", hue: HUE[2], answer: 2,
+    en: { q: ["WHICH METAL MELTS", "IN YOUR HAND?"], opts: ["IRON", "GOLD", "GALLIUM"], fact: ["GALLIUM!", "IT MELTS AT", "JUST 30 °C"], ask: "Last one. Which metal melts in your hand?", tell: "Gallium! It turns liquid at just thirty degrees." },
+    ru: { q: ["КАКОЙ МЕТАЛЛ", "РАСТАЕТ В РУКЕ?"], opts: ["ЖЕЛЕЗО", "ЗОЛОТО", "ГАЛЛИЙ"], fact: ["ГАЛЛИЙ!", "ОН ПЛАВИТСЯ", "УЖЕ ПРИ 30 °C"], ask: "Последний вопрос. Какой металл растает у тебя в руке?", tell: "Галлий! Он плавится уже при тридцати градусах." },
+  },
+];
+const STUDIO_WORDS = {
+  en: { ...QUIZ_WORDS.en, big: ["3 SECONDS.", "3 QUESTIONS."], hook: "Three questions, three seconds each. Can you get them all?" },
+  ru: { ...QUIZ_WORDS.ru, big: ["3 СЕКУНДЫ.", "3 ВОПРОСА."], hook: "Три вопроса, по три секунды. Ответишь на все?" },
+};
+STORIES.studio = quizScenes(STORY_LANG, STUDIO, STUDIO_WORDS[STORY_LANG]).map(({ say, en, tail, ticks, sfx, min, loop, mode = "ask", big, button, round, q, opts, answer, fact }, i) => ({
+  say, en, tail, ticks, sfx, min, loop, clean: true, look: "own",
+  world: { mode, set: STUDIO[Math.floor((i - 1) / 2)]?.set, title: big, button, round, q, opts, answer, fact },
+}));
+
+// a bedtime story, nothing to do with the game: a lighthouse that is afraid of the dark
+// (scripts/story-tale.js; its music comes from scripts/story-score.py)
+STORIES.tale = [
+  { step: "hook", say: "Этот маяк боится темноты.", en: "This lighthouse is afraid of the dark.", min: 2.6 },
+  { step: "name", say: "Его зовут Финн. Каждую ночь он светит изо всех сил.", en: "His name is Finn. Every night he shines as bright as he can." },
+  { step: "ships", say: "Корабли думают, что он им помогает.", en: "The ships think he does it for them." },
+  { step: "scared", say: "А ему просто очень страшно.", en: "But really, he's just scared.", tail: 0.5 },
+  { step: "storm", say: "Но однажды ночью приходит буря.", en: "Then one night, a storm comes.", tail: 0.5 },
+  { step: "strike", say: "Молния! И лампа гаснет.", en: "Lightning! And his lamp goes out.", tail: 0.5 },
+  { step: "dark", say: "Темно. Совсем темно.", en: "It is dark. Completely dark.", tail: 0.6 },
+  { step: "help", by: "boat", say: "Помогите! Я не вижу берега!", en: "Help! I can't see the shore!", tail: 0.3 },
+  { step: "try", say: "Финн хочет помочь. Но света больше нет.", en: "Finn wants to help. But he has no light left.", tail: 0.4 },
+  { step: "fly", say: "И тут прилетает крошечный светлячок.", en: "And then, a tiny firefly lands on his nose.", tail: 0.3 },
+  { step: "secret", by: "fly", say: "Я тоже боюсь темноты. Поэтому и свечу.", en: "I'm afraid of the dark too. That's why I shine.", tail: 0.5 },
+  { step: "call", by: "finn", say: "Эй! Кто ещё боится темноты?", en: "Hey! Who else is afraid of the dark?", tail: 0.7 },
+  { step: "answer", say: "Отвечает один огонёк. Потом десять. Потом тысячи!", en: "One light answers. Then ten. Then thousands!", tail: 0.6 },
+  { step: "blaze", say: "И Финн сияет ярче, чем когда-либо!", en: "And Finn shines brighter than ever before!", tail: 0.6 },
+  { step: "home", say: "Кораблик видит свет и плывёт домой.", en: "The little boat sees the light, and comes home.", tail: 0.4 },
+  { step: "still", say: "Финн всё ещё боится темноты.", en: "Finn is still afraid of the dark.", tail: 0.2 },
+  { step: "brave", say: "Но смелый не тот, кому не страшно,", en: "But being brave doesn't mean you're not scared." },
+  { step: "shine", say: "а тот, кто боится, и всё равно светит.", en: "It means you shine anyway.", tail: 0.6 },
+  { step: "end", say: "Спокойной ночи, Финн.", en: "Good night, Finn.", tail: 2.4 },
+].map(({ step, ...s }) => ({ ...s, world: { step, lang: STORY_LANG }, look: "own", clean: true, pace: 1.08 }));
+/** Who speaks: the narrator is VOICE, the others are another voice, made smaller. */
+const CAST = { boat: { voice: "F1", pitch: 1.22, pace: 1.15 }, fly: { voice: "F1", pitch: 1.42, pace: 1.02 }, finn: { voice: "M3", pitch: 1.3, pace: 1.1 } };
+
+// a date, and a factory that will not wait
+STORIES.date = [
+  { art: "date", big: ["ОНА ИЛИ", "ЗАВОД?"], bigEn: ["HER OR THE", "FACTORY?"], say: "Первое свидание. Всё идёт отлично.", en: "First date. It's going great.", sfx: "ding", min: 1.8 },
+  { art: "askface", say: "Она спрашивает: о чём ты думаешь?", en: "She asks: what are you thinking about?" },
+  { art: "date", lie: true, emoji: "😇", say: "Только о тебе, любимая!", en: "Only about you, babe!" },
+  { clip: "tour/tour", emoji: "🏭", from: 5, say: "А сам думаешь: третья линия простаивает!", en: "But in your head: line three is idle!", sfx: "boom" },
+  { art: "askface", angry: true, emoji: "😡", say: "Опять телефон?! Или я, или твой завод!", en: "Phone again?! It's me or your factory!", sfx: "boom" },
+  { art: "think", say: "Ты думаешь. Очень долго думаешь.", en: "You think. You think really hard." },
+  { art: "splash", say: "И получаешь стакан воды в лицо.", en: "And you get a glass of water in the face.", sfx: "crash", min: 2 },
+  { art: "week", say: "Через неделю она звонит: как открыть вторую линию?", en: "A week later she calls: how do I open a second line?", sfx: "coins" },
+  { art: "date", phones: true, emoji: "😍", say: "Теперь у вас идеальные свидания.", en: "Now your dates are perfect." },
+  { art: "logo", say: "Idle Car Empire. Осторожно, заразно!", en: "Idle Car Empire. Warning: it's contagious!", voice: "Айдл Кар Эмпайр. Осторожно, заразно!", sfx: "fanfare", tail: 0.3 },
+  { art: "play", say: "Бесплатно в Google Play. Отметь того, кто вечно в телефоне!", en: "Free on Google Play. Tag someone who's always on their phone!", voice: "Бесплатно в Гугл Плей. Отметь того, кто вечно в телефоне!", tail: 1.6 },
+];
+
+// a call to install the game and play it
+STORIES.invite = [
+  { art: "invite", big: ["ТЫ ЕЩЁ", "НЕ ИГРАЕШЬ?!"], bigEn: ["YOU'RE NOT", "PLAYING YET?!"], say: "Ты ещё не играешь?", en: "You're not playing yet?", sfx: "boom", min: 1.4 },
+  { clip: "growth/now", from: 2, full: true, big: ["ПОСТРОЙ", "СВОЙ ЗАВОД!"], bigEn: ["BUILD YOUR", "OWN FACTORY!"], say: "Построй свой автозавод!", en: "Build your own car factory!", sfx: "boom", min: 1.6 },
+  { clip: "tour/tour", emoji: "🏭", from: 5, say: "Idle Car Empire, бесплатная игра про автозавод.", en: "Idle Car Empire is a free car factory game.", voice: "Айдл Кар Эмпайр, бесплатная игра про автозавод." },
+  { clip: "winter/summer", emoji: "🚚", say: "Строй цеха, дороги и грузовики.", en: "Build plants, roads and trucks." },
+  { clip: "race/follow", emoji: "🏁", from: 8, say: "Устраивай гонки на своих машинах.", en: "Race the cars you build." },
+  { clip: "rival/story", emoji: "😏", from: 0.3, say: "Обгони богатого конкурента Отто.", en: "Beat the rich rival, Otto." },
+  { clip: "offline/back", emoji: "💰", from: 4.6, say: "Завод зарабатывает, даже когда ты спишь.", en: "Your factory earns even while you sleep.", sfx: "coins" },
+  { art: "logo", say: "Установи игру прямо сейчас!", en: "Install the game right now!", sfx: "fanfare", tail: 0.3 },
+  { art: "play", say: "Бесплатно в Google Play. Напиши в комментариях свой уровень!", en: "Free on Google Play. Tell us your level in the comments!", voice: "Бесплатно в Гугл Плей. Напиши в комментариях свой уровень!", tail: 1.8 },
+];
+
+// the CEO who laughed at a tiny factory
+STORIES.rival = [
+  { art: "ceoVsYou", big: ["ОН СМЕЯЛСЯ", "НАД ЗАВОДОМ…"], bigEn: ["HE LAUGHED", "AT MY FACTORY…"], say: "Он смеялся над заводом", en: "He laughed at my factory", sfx: "boom", min: 1.4 },
+  { clip: "rival/line", from: 0.3, full: true, big: ["…А ПОТОМ", "ЭТО!"], bigEn: ["…THEN", "THIS!"], say: "а потом увидел вот это!", en: "then he saw this!", sfx: "boom", min: 1.8 },
+  { art: "ceo", say: "Директор Отто Кайзер богат, и у него огромный завод.", en: "CEO Otto Kaiser is rich, and he owns a huge factory." },
+  { clip: "rival/story", from: 0.3, emoji: "💬", say: "Он пишет тебе: двадцать пять машин? Мило.", en: "He writes to you: 25 cars? Cute." },
+  { art: "tiny", say: "Твой завод крошечный, и Отто хохочет.", en: "Your factory is tiny, and Otto is roaring with laughter." },
+  { art: "idea", say: "Но ты не обижаешься. Ты строишь!", en: "But you don't get upset. You build!", sfx: "ding" },
+  { clip: "research/lab", emoji: "🔬", from: 2, say: "Изучаешь новые технологии,", en: "You research new technology," },
+  { clip: "rival/story", emoji: "😒", from: 4, say: "и Отто уже пишет: ладно, ты компания.", en: "and soon Otto writes: fine, you are a company." },
+  { clip: "rival/story", emoji: "😨", from: 7, say: "Потом ему докладывают: тысяча долларов в секунду.", en: "Then he hears: a thousand dollars a second." },
+  { art: "ceoWorried", say: "И он отправляет шпиона сфотографировать твой завод!", en: "And he sends a spy to photograph your factory!" },
+  { art: "laugh", say: "Теперь смеёшься ты!", en: "Now you are the one laughing!", sfx: "fanfare" },
+  { art: "logo", say: "Сможешь обогнать Отто? Idle Car Empire!", en: "Can you beat Otto? Idle Car Empire!", voice: "Сможешь обогнать Отто? Айдл Кар Эмпайр!", sfx: "fanfare", tail: 0.4 },
+  { art: "play", say: "Бесплатно в Google Play.", en: "Free on Google Play.", voice: "Бесплатно в Гугл Плей.", tail: 1.6 },
+];
+
+const SCENES = STORIES[STORY].map((s) => (STORY_LANG === "en" ? { ...s, say: s.en, voice: s.voiceEn, big: s.bigEn } : s));
+if (STORY === "viral" && STORY_LANG !== "en") throw new Error("STORY=" + STORY + " is English only");
 
 /** Each line as a WAV file, read by the Supertonic voice model. */
 async function speak() {
-  const st = await import(pathToFileURL(join(TTS, "runtime", "helper.js")).href);
-  const tts = await st.loadTextToSpeech(join(TTS, "model", "onnx"));
-  const style = st.loadVoiceStyle([join(TTS, "model", "voice_styles", VOICE + ".json")]);
+  const voiced = SONG || SCENES.some((s) => !s.silent);
+  const st = voiced && (await import(pathToFileURL(join(TTS, "runtime", "helper.js")).href));
+  const tts = voiced && (await st.loadTextToSpeech(join(TTS, "model", "onnx")));
+  const style = voiced && st.loadVoiceStyle([join(TTS, "model", "voice_styles", VOICE + ".json")]);
+  if (SONG && !process.env.STILLS && !process.env.COVER) {
+    mkdirSync(join(WORK, "spoken"), { recursive: true });
+    const { wave, rate, log } = await singSong(STORY, STORY_LANG, async (text, pace) => {
+      // each word is spoken once and kept
+      const kept = join(WORK, "spoken", createHash("sha1").update([STORY_LANG, VOICE, pace, text].join("|")).digest("hex") + ".f32");
+      if (existsSync(kept)) return { wave: new Float32Array(new Uint8Array(readFileSync(kept)).buffer), rate: tts.sampleRate };
+      const { wav, duration } = await tts.call(text, STORY_LANG, style, 16, pace);
+      const wave = Float32Array.from(wav.slice(0, Math.floor(tts.sampleRate * duration[0])));
+      writeFileSync(kept, Buffer.from(wave.buffer));
+      return { wave, rate: tts.sampleRate };
+    }, SUNG, { words: !process.env.DEMO, lines: !process.env.RECORD });
+    if (process.env.RECORD) writeFileSync(join(WORK, "record.wav"), readFileSync(process.env.RECORD));
+    st.writeWavFile(join(WORK, "song.wav"), [...wave], rate);
+    console.log("song: " + log.join("\n  "));
+    if (process.env.SONG_ONLY) process.exit();
+  }
   for (const [i, scene] of SCENES.entries()) {
-    const { wav, duration } = await tts.call(scene.voice ?? scene.say, STORY_LANG, style, 16, 1.25);
-    st.writeWavFile(join(WORK, i + ".wav"), wav.slice(0, Math.floor(tts.sampleRate * duration[0])), tts.sampleRate);
+    if (scene.silent) {
+      // a scene without a voice: 0.1 s of silence (16 kHz, 16 bit, mono WAV)
+      const wav = Buffer.alloc(44 + 3200);
+      wav.write("RIFF", 0);
+      wav.writeUInt32LE(36 + 3200, 4);
+      wav.write("WAVEfmt ", 8);
+      wav.writeUInt32LE(16, 16);
+      wav.writeUInt16LE(1, 20);
+      wav.writeUInt16LE(1, 22);
+      wav.writeUInt32LE(16000, 24);
+      wav.writeUInt32LE(32000, 28);
+      wav.writeUInt16LE(2, 32);
+      wav.writeUInt16LE(16, 34);
+      wav.write("data", 36);
+      wav.writeUInt32LE(3200, 40);
+      writeFileSync(join(WORK, i + ".wav"), wav);
+      continue;
+    }
+    const who = CAST[scene.by];
+    const as = who ? st.loadVoiceStyle([join(TTS, "model", "voice_styles", who.voice + ".json")]) : style;
+    const { wav, duration } = await tts.call(scene.voice ?? scene.say, STORY_LANG, as, 16, who ? who.pace / who.pitch : (scene.pace ?? 1.25));
+    // played faster, a voice sounds smaller
+    st.writeWavFile(join(WORK, i + ".wav"), wav.slice(0, Math.floor(tts.sampleRate * duration[0])), Math.round(tts.sampleRate * (who?.pitch ?? 1)));
   }
 }
 
@@ -81,7 +478,9 @@ const music = await build({
 
 mkdirSync(WORK, { recursive: true });
 await speak();
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required"] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
+const usesWorld = SCENES.some((s) => s.world);
+const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", ["space", "tale", "studio"].includes(STORY) || SONG ? `story-${STORY}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
 await ctx.route("https://story.test/**", (route) => {
@@ -95,12 +494,21 @@ const page = await ctx.newPage();
 page.on("pageerror", (e) => console.log("page error: " + e.message));
 await page.goto("https://story.test/");
 await page.addScriptTag({ content: music.outputFiles[0].text });
+if (world) await page.addScriptTag({ content: world.outputFiles[0].text });
+if (STORY === "toon") await page.addScriptTag({ path: join(ROOT, "scripts", "story-toon.js") });
 await page.addScriptTag({ path: join(ROOT, "scripts", "story-art.js") });
 const result = await page.evaluate(
-  async ({ scenes, words, stills, bitrate }) => window.makeStory(scenes, { words, stills, bitrate }),
-  { scenes: SCENES, words: WORDS[STORY_LANG], stills: !!process.env.STILLS, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000 },
+  async ({ scenes, ...options }) => window.makeStory(scenes, options),
+  { scenes: SCENES, words: WORDS[STORY_LANG], stills: process.env.STILLS?.includes(",") ? process.env.STILLS.split(",").map(Number) : !!process.env.STILLS, cover: process.env.COVER ? Number(process.env.COVER) : null, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000, demo: !!process.env.DEMO, recorded: SONG && !process.env.DEMO && !!process.env.RECORD },
 );
-const name = process.env.STILLS ? `stills-${STORY_LANG}.png` : `idle-car-empire-story-${STORY_LANG}.mp4`;
+if (process.env.DEMO) {
+  // only the song, for the singing model: two channels of 32 bit floats, one after the other
+  writeFileSync(join(WORK, `demo-${STORY}-${STORY_LANG}.f32`), Buffer.from(result.data, "base64"));
+  writeFileSync(join(WORK, `demo-${STORY}-${STORY_LANG}.json`), JSON.stringify(songBrief(STORY, STORY_LANG), null, 1));
+  await browser.close();
+  process.exit();
+}
+const name = process.env.COVER ? `cover-${TAG}${STORY_LANG}.png` : process.env.STILLS ? `stills-${TAG}${STORY_LANG}.png` : `idle-car-empire-story-${TAG}${STORY_LANG}.mp4`;
 writeFileSync(join(WORK, name), Buffer.from(result.data, "base64"));
 console.log(`story: ${name} written, ${result.seconds.toFixed(1)} s`);
 await browser.close();
