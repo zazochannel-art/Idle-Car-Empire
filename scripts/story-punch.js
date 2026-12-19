@@ -1,15 +1,15 @@
-// The quiz of scripts/story-video.mjs in three loud stripes of color (STORY=punch): every stripe holds one
-// answer as a shiny toy, and the right one bursts over the whole screen. The picture depends only on the
-// clock it is given.
+// Quizzes of scripts/story-video.mjs in loud stripes of color: every stripe holds one answer as a shiny toy,
+// and the right one bursts over the whole screen. STORY=punch has three answers, STORY=duel two, and
+// STORY=odd hides one different toy in a crowd. The picture depends only on the clock it is given.
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clamp, ease, hash, kit, lerp, spring, TAU } from "./story-kit.js";
 
 /** The size of the picture a toy is drawn on. */
 const SIZE = 1000;
-/** Where each stripe begins; the last one runs to the bottom edge. */
-const TOPS = [410, 850, 1290];
-const HIGH = 440;
+/** Where each stripe begins, for two and for three of them; the last one runs to the bottom edge. */
+const RAILS = { 2: { tops: [410, 1060], high: 650, size: 670, word: 112 }, 3: { tops: [410, 850, 1290], high: 440, size: 530, word: 104 } };
+const TOP = 410;
 const LETTERS = ["A", "B", "C"];
 const DARK = "#2b0a6b";
 const PINK = "#ff2d6b";
@@ -24,8 +24,23 @@ const SETS = {
   planets: { toys: ["mercury", "venus", "mars"], inks: [PURPLE, TEAL, AMBER] },
   fruit: { toys: ["banana", "strawberry", "raspberry"], inks: [BLUE, AMBER, TEAL] },
   metals: { toys: ["iron", "gold", "gallium"], inks: [AMBER, PURPLE, ROSE] },
+  heat: { toys: ["sun", "bolt"], inks: [BLUE, PURPLE] },
+  peak: { toys: ["mars", "earth"], inks: [TEAL, ROSE] },
+  many: { toys: ["star", "tree"], inks: [PURPLE, AMBER] },
 };
-const SHOW = { toys: ["venus", "banana", "gold"], inks: [PURPLE, ROSE, TEAL] };
+/** Crowds of `toy`, `cols` by `rows`, with one other toy (or the same one mirrored) at `at`. */
+const CROWDS = {
+  easy: { toy: "strawberry", odd: "raspberry", cols: 4, rows: 5, at: 13, size: 1.06, ink: BLUE },
+  middle: { toy: "banana", odd: "banana", flip: true, cols: 5, rows: 7, at: 13, size: 1.16, ink: PURPLE },
+  hard: { toy: "star", odd: "star6", cols: 6, rows: 8, at: 32, size: 1.1, ink: ROSE },
+};
+const SHOWS = {
+  punch: { intro: { toys: ["venus", "banana", "gold"], inks: [PURPLE, ROSE, TEAL] }, outro: { toys: ["venus", "banana", "gold"], inks: [PURPLE, ROSE, TEAL] } },
+  duel: { intro: { toys: ["sun", "bolt"], inks: [ROSE, PURPLE] }, outro: { toys: ["bolt", "mars", "tree"], inks: [PURPLE, TEAL, AMBER] } },
+  odd: { intro: { toys: ["strawberry", "star", "banana"], inks: [TEAL, PURPLE, ROSE] }, outro: { toys: ["star6", "raspberry", "banana"], inks: [PURPLE, AMBER, TEAL] } },
+};
+/** These look thin from the side, so they only sway. */
+const FLAT = ["banana", "sun", "bolt", "star", "star6", "tree", "gallium"];
 
 // ---- the toys
 function toys(K) {
@@ -92,6 +107,51 @@ function toys(K) {
       }
     }),
   })));
+
+  add("earth", [0.3, 0, 0.3], (it) => mesh(it, globe, gloss("#ffffff", {
+    map: wrap("#1e8bff", (c, w, h) => {
+      for (let i = 0; i < 30; i++) {
+        const [x, y] = [((i % 5) / 5 + hash(i) * 0.1) * w, h * (0.2 + hash(i + 31) * 0.58)];
+        blot(c, x, y, 50 + hash(i + 2) * 95, 34 + hash(i + 3) * 74, "#3fd05a", w);
+      }
+      for (const y of [0, h]) blot(c, w / 2, y, w, 92, "#ffffff", w);
+    }),
+  })));
+  /** A yellow that stays yellow in the shade. */
+  const bright = (color) => gloss(color, { emissive: color, emissiveIntensity: 0.3, clearcoat: 0.25, envMapIntensity: 0.3, specularIntensity: 0.4 });
+  const plate = (shape, depth, color) => {
+    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelSize: 0.1, bevelThickness: 0.12, bevelSegments: 8, curveSegments: 24 });
+    g.translate(0, 0, -depth / 2);
+    return [g, color];
+  };
+  const outline = (points) => {
+    const s = new THREE.Shape();
+    points.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+    s.closePath();
+    return s;
+  };
+  const rays = (n) => outline(Array.from({ length: n * 2 }, (_, i) => {
+    const a = (i / (n * 2)) * TAU + Math.PI / 2;
+    const r = i % 2 ? 0.6 : 1.28;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  }));
+  add("star", [0, 0, 0.08], (it) => mesh(it, ...plate(rays(5), 0.24, bright("#ffd000"))));
+  add("star6", [0, 0, 0.08], (it) => mesh(it, ...plate(rays(6), 0.24, bright("#ffd000"))));
+  add("bolt", [0, 0, -0.06], (it) => mesh(it, ...plate(outline([[0.35, 1.35], [-0.72, -0.12], [-0.06, -0.12], [-0.4, -1.38], [0.76, 0.28], [0.1, 0.28], [0.72, 1.35]]), 0.3, bright("#ffd400"))));
+  add("sun", [0.05, 0, 0], (it) => {
+    ball(it, 0.86, 0.86, 0.6, bright("#ffc000"), 0, 0, 0);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      const long = i % 2 ? 0.3 : 0.42;
+      const ray = mesh(it, new THREE.ConeGeometry(0.17, long, 20), i % 2 ? "#ff9a1f" : "#ff7a1a", Math.cos(a) * (0.95 + long / 2), Math.sin(a) * (0.95 + long / 2), 0);
+      ray.rotation.z = a - Math.PI / 2;
+    }
+  });
+  add("tree", [0.1, 0, 0], (it) => {
+    tube(it, 0.24, 1, "#9a5a2c", 0, -0.95, 0, 0.17);
+    for (const [x, y, z, r] of [[0, 0.62, 0, 0.72], [-0.58, 0.12, 0.1, 0.6], [0.58, 0.12, 0.1, 0.6], [0, 0.1, 0.45, 0.6], [0, 0.1, -0.45, 0.6]]) ball(it, r, r * 0.94, r, "#2fbf4a", x, y, z);
+    for (const [x, y, z] of [[-0.42, 0.72, 0.52], [0.36, 0.52, 0.72], [-0.6, 0.12, 0.68], [0.12, -0.02, 1.02], [0.82, 0.12, 0.6], [0.1, 1.08, 0.5]]) ball(it, 0.12, 0.12, 0.12, "#ff3548", x, y, z);
+  });
 
   const leafy = gloss("#35c24a");
   const leaves = (it, y, n, size) => {
@@ -286,7 +346,7 @@ export function make(W, H, timeline) {
   }
 
   /** A toy with its hard shadow; `size` is the width of its picture. */
-  const toy = (name, x, y, size, { turn = 0, tilt = 0, melting = 0 } = {}) => {
+  const toy = (name, x, y, size, { turn = 0, tilt = 0, melting = 0, flip = false } = {}) => {
     if (size <= 1) return;
     for (const [n, { root, it }] of Object.entries(all)) {
       root.visible = n === name;
@@ -300,8 +360,32 @@ export function make(W, H, timeline) {
     g.shadowColor = "rgba(30,0,70,.35)";
     g.shadowOffsetX = size * 0.032;
     g.shadowOffsetY = size * 0.038;
+    if (flip) g.scale(-1, 1);
     g.drawImage(renderer.domElement, -size / 2, -size / 2, size, size);
     g.restore();
+  };
+  const stamps = {};
+  /** The same toy as a small picture, for a crowd. */
+  const stamp = (name, flip) => {
+    const key = name + (flip ? "-" : "");
+    if (!stamps[key]) {
+      for (const [n, { root, it }] of Object.entries(all)) {
+        root.visible = n === name;
+        it.rotation.y = 0;
+      }
+      renderer.render(scene, camera);
+      const c = Object.assign(document.createElement("canvas"), { width: 420, height: 420 });
+      const s = c.getContext("2d");
+      s.imageSmoothingQuality = "high";
+      s.shadowColor = "rgba(30,0,70,.35)";
+      s.shadowOffsetX = 12;
+      s.shadowOffsetY = 15;
+      s.translate(210, 210);
+      if (flip) s.scale(-1, 1);
+      s.drawImage(renderer.domElement, -200, -200, 400, 400);
+      stamps[key] = c;
+    }
+    return stamps[key];
   };
   const font = (px) => `900 ${px}px "Segoe UI Black", "Arial Black", sans-serif`;
   const fit = (s, px, room) => {
@@ -370,8 +454,8 @@ export function make(W, H, timeline) {
     g.fillRect(-68, -68, 136, 136);
     write(s, 0, 7, 112, color);
   });
-  const countdown = (x, y, left, size) => {
-    const n = clamp(Math.ceil(left), 1, 3);
+  const countdown = (x, y, left, size, wait = 3) => {
+    const n = clamp(Math.ceil(left), 1, wait);
     const beat = clamp(1 - (n - left));
     const hot = n === 1 ? PINK : SUN;
     card(x, y, size * (1 + 0.28 * beat ** 3), DARK, 0, () => {
@@ -385,7 +469,7 @@ export function make(W, H, timeline) {
       g.strokeStyle = hot;
       g.lineCap = "round";
       g.beginPath();
-      g.arc(0, 0, 88, -Math.PI / 2, -Math.PI / 2 + (TAU * clamp(left, 0.001, 3)) / 3);
+      g.arc(0, 0, 88, -Math.PI / 2, -Math.PI / 2 + (TAU * clamp(left, 0.001, wait)) / wait);
       g.stroke();
       write(String(n), 0, 6, 118, hot === PINK ? "#ffffff" : SUN);
     });
@@ -414,36 +498,63 @@ export function make(W, H, timeline) {
     }
   };
   /** Where the toy and the words of stripe `i` are; the words of the last one stay clear of the app's buttons. */
-  const place = (i) => ({ x: i % 2 ? 790 : 285, y: TOPS[i] + HIGH / 2, words: i % 2 ? 300 : 745, lean: i % 2 ? -1 : 1 });
+  const place = (i, n = 3) => ({ x: i % 2 ? 790 : 285, y: RAILS[n].tops[i] + RAILS[n].high / 2 - (n === 2 && i ? 40 : 0), words: i % 2 ? 300 : 745, lean: i % 2 ? -1 : 1 });
   const sway = (C, i) => ({ turn: Math.sin(C * 1.7 + i * 2) * 0.5, tilt: Math.sin(C * 2.3 + i) * 0.06 });
   const slantOf = (i) => (i % 2 ? 46 : -46);
-  const lowOf = (i) => (i < 2 ? TOPS[i + 1] + 60 : H + 60);
+  const lowOf = (i, n = 3) => (i < n - 1 ? RAILS[n].tops[i + 1] + 60 : H + 60);
+  /** The colors that fill the screen when a card ends. */
+  const inkOf = (stage) => (CROWDS[stage.set] ? CROWDS[stage.set].ink : SETS[stage.set].inks[stage.answer]);
+  const versus = (y, size, C) => card(540, y, size * (1 + 0.05 * Math.sin(C * 7)), DARK, -0.08, () => {
+    g.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU;
+      const r = i % 2 ? 112 : 142;
+      g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    g.closePath();
+    g.fillStyle = DARK;
+    g.fill();
+    write("VS", 0, 6, 118, SUN);
+  });
+  /** Where toy number `i` of a crowd stands, and how wide its square is. */
+  const seat = (crowd, i) => {
+    const step = Math.min(960 / crowd.cols, 1180 / crowd.rows);
+    const [col, row] = [i % crowd.cols, Math.floor(i / crowd.cols)];
+    return { x: 520 + (col - (crowd.cols - 1) / 2) * step, y: 1060 + (row - (crowd.rows - 1) / 2) * step, step, wave: col + row };
+  };
 
   const render = ({ stage, local: t, clock: C }) => {
     const entry = timeline.find((s) => s.world === stage);
     const { mode } = stage;
     const left = entry.seconds - t;
-    const { toys: names, inks } = SETS[stage.set] ?? SHOW;
+    const crowd = CROWDS[stage.set];
+    const show = SHOWS[stage.kind];
+    const { toys: names, inks } = SETS[stage.set] ?? show[mode] ?? { toys: [], inks: [] };
+    const n = inks.length;
+    const { tops, size: wide, word: tall } = RAILS[n] ?? {};
     g.clearRect(0, 0, W, H);
     // a new card falls over the colors of the one before
     const before = timeline[timeline.indexOf(entry) - 1]?.world;
     const fresh = mode === "ask" || mode === "outro";
     if (fresh && t < 1.2) {
-      if (before.set) stripe(SETS[before.set].inks[before.answer], -80, H + 80, 0, 540, 985, C * 0.5);
-      else SHOW.inks.forEach((ink, i) => stripe(ink, TOPS[i], lowOf(i), slantOf(i), place(i).x, place(i).y, C * 0.35));
+      if (before.set) stripe(inkOf(before), -80, H + 80, 0, 540, 985, C * 0.5);
+      else {
+        const old = show.intro.inks;
+        old.forEach((ink, i) => stripe(ink, RAILS[old.length].tops[i], lowOf(i, old.length), slantOf(i), place(i, old.length).x, place(i, old.length).y, C * 0.35));
+      }
     }
     g.fillStyle = "#ffffff";
-    g.fillRect(0, 0, W, (TOPS[0] + 60) * (fresh ? ease(t / 0.16) : 1));
+    g.fillRect(0, 0, W, (TOP + 60) * (fresh ? ease(t / 0.16) : 1));
 
     if (mode === "intro" || mode === "outro") {
       // the rows of words lie on the stripes
       const opening = mode === "intro";
       const rows = opening ? stage.title : stage.scores;
       inks.forEach((ink, i) => {
-        const { x, y, words, lean } = place(i);
+        const { x, y, words, lean } = place(i, n);
         const on = opening ? 1 : spring((t - 0.15 - i * 0.22) * 1.5);
-        stripe(ink, TOPS[i], lowOf(i), slantOf(i), x, y, C * 0.35, opening ? 0 : (1 - ease((t - i * 0.12) / 0.3)) * lean * -W);
-        toy(names[i], x, y, 530 * on * (1 + 0.05 * Math.sin(C * 6 + i)), sway(C, i));
+        stripe(ink, tops[i], lowOf(i, n), slantOf(i), x, y, C * 0.35, opening ? 0 : (1 - ease((t - i * 0.12) / 0.3)) * lean * -W);
+        toy(names[i], x, y, wide * on * (1 + 0.05 * Math.sin(C * 6 + i)), sway(C, i));
         const [big, small] = rows[i];
         // the opening words slam in, one stripe after the other
         const hit = opening ? ease((t + 0.22 - i * 0.28) / 0.14) : clamp(on);
@@ -454,6 +565,7 @@ export function make(W, H, timeline) {
         if (small) write(small, words, y + 88, fit(small, 92, 480), "#ffffff", { edge: DARK, size, tilt: lean * 0.04, wide: 0.26 });
         g.restore();
       });
+      if (opening && n === 2) versus(tops[1] + 4, 1, C);
       const head = opening ? stage.head : stage.title;
       head.forEach((s, i) => write(s, 540, 140 + i * 152, fit(s, i ? 164 : 120, 960), i ? PINK : DARK, { size: opening ? 1 + 0.03 * Math.sin(C * 8) : spring(t * 1.6 + 0.2 - i * 0.12) }));
       if (!opening) card(540, 1755, spring((t - 1) * 1.4) * (1 + 0.03 * Math.sin(C * 9)), DARK, -0.02, () => {
@@ -476,46 +588,106 @@ export function make(W, H, timeline) {
     const age = asking ? t : 99;
     stage.q.forEach((s, i) => write(s, 540 + shake, 178 + i * 148, fit(s, i ? 156 : 122, 980), i ? PINK : DARK, { size: spring(age * 1.8 + 0.25 - i * 0.16) }));
     write(stage.round, 540, 62, 50, "#b9a6e6", { size: 1 });
+    if (crowd && asking) {
+      const { ink, cols, rows } = crowd;
+      const over = t / 0.24;
+      stripe(ink, lerp(H + 60, TOP, ease(over)), H + 80, -46, 540, 1060, C * 0.25);
+      for (let i = 0; i < cols * rows; i++) {
+        const { x, y, step, wave } = seat(crowd, i);
+        const size = step * crowd.size * spring((t - 0.18 - wave * 0.03) * 1.8);
+        if (size <= 1) continue;
+        g.save();
+        g.translate(x, y);
+        g.rotate(Math.sin(C * 3 + wave * 0.8) * 0.07);
+        g.drawImage(i === crowd.at ? stamp(crowd.odd, crowd.flip) : stamp(crowd.toy), -size / 2, -size / 2, size, size);
+        g.restore();
+      }
+      // the time runs out along a bar
+      const on = spring((stage.wait + 0.05 - left) * 3);
+      if (on > 0) {
+        card(540, 1755, on, DARK, 0, () => {
+          g.fillStyle = DARK;
+          g.beginPath();
+          g.roundRect(-400, -34, 800, 68, 34);
+          g.fill();
+          g.fillStyle = left < 2 ? "#ffffff" : SUN;
+          g.beginPath();
+          g.roundRect(-386, -20, Math.max(40, 772 * clamp(left / stage.wait)), 40, 20);
+          g.fill();
+        });
+        countdown(165, 1755, left, on * 0.92, stage.wait);
+      }
+      return out;
+    }
     const swell = asking && left < 3 ? 0.05 * clamp(1 - ((3 - left) % 1) * 4) : 0;
     inks.forEach((ink, i) => {
-      const { x, y, words, lean } = place(i);
+      const { x, y, words, lean } = place(i, n);
       const since = age - 0.1 - i * 0.22;
-      stripe(ink, TOPS[i], lowOf(i), slantOf(i), x, y, C * 0.25, (1 - ease(since / 0.26)) * lean * -(W + 80));
-      toy(names[i], x, y, [530, 530, 530][i] * spring((since - 0.1) * 1.6) * (1 + swell), sway(C, i));
-      letter(LETTERS[i], words, y - 72, spring((since - 0.18) * 1.7), ink[1], lean * 0.06);
-      write(stage.opts[i], words, y + 78, fit(stage.opts[i], 104, 440), "#ffffff", { edge: DARK, wide: 0.26, size: spring((since - 0.22) * 1.7) });
+      stripe(ink, tops[i], lowOf(i, n), slantOf(i), x, y, C * 0.25, (1 - ease(since / 0.26)) * lean * -(W + 80));
+      toy(names[i], x, y, wide * spring((since - 0.1) * 1.6) * (1 + swell), sway(C, i));
+      const lines = stage.opts[i].split("\n");
+      const px = Math.min(...lines.map((s) => fit(s, tall, 450)));
+      letter(LETTERS[i], words, y - 72 - (n === 2 ? 30 : 0), spring((since - 0.18) * 1.7), ink[1], lean * 0.06);
+      lines.forEach((s, r) => write(s, words, y + (n === 2 ? 72 : 78) + r * px * 1.16, px, "#ffffff", { edge: DARK, wide: 0.26, size: spring((since - 0.22) * 1.7) }));
     });
     if (asking) {
-      if (left < 3.05) countdown(540, TOPS[2] + 4, left, spring((3.05 - left) * 3));
+      const on = (3.05 - left) * 3;
+      if (n === 2) versus(tops[1] + 4, spring((t - 0.6) * 1.6) * (1 - ease(on)), C);
+      if (on > 0) countdown(540, tops[n - 1] + 4, left, spring(on) * (n === 2 ? 1.35 : 1));
       return out;
     }
 
     // ---- the right stripe bursts over everything
     const win = stage.answer;
-    const from = place(win);
-    const k = ease(t / 0.34);
+    const from = crowd ? seat(crowd, crowd.at) : place(win, n);
+    // in a crowd the odd one is pointed out first
+    const held = crowd ? 0.95 : 0;
+    const k = ease((t - held) / 0.34);
     const middle = 985;
     const spot = [lerp(from.x, 540, k), lerp(from.y, middle, k)];
-    stripe(inks[win], lerp(TOPS[win], -80, k), lerp(lowOf(win), H + 80, k), slantOf(win), ...spot, C * 0.5);
+    if (crowd) {
+      stripe(crowd.ink, lerp(TOP, -80, ease(t / 0.2)), H + 80, -46, ...spot, C * 0.5);
+      for (let i = 0; i < crowd.cols * crowd.rows; i++) {
+        if (i === crowd.at) continue;
+        const { x, y, step, wave } = seat(crowd, i);
+        const size = step * crowd.size * (1 - 0.3 * ease(t / 0.25)) * (1 - ease((t - held + 0.1) / 0.25));
+        if (size <= 1) continue;
+        g.save();
+        g.globalAlpha = 1 - 0.65 * ease(t / 0.25);
+        g.translate(x, y);
+        g.rotate(Math.sin(C * 3 + wave * 0.8) * 0.07);
+        g.drawImage(stamp(crowd.toy), -size / 2, -size / 2, size, size);
+        g.restore();
+      }
+      if (k < 1) {
+        g.lineWidth = 18;
+        g.strokeStyle = SUN;
+        g.globalAlpha = 1 - k;
+        g.beginPath();
+        g.arc(from.x, from.y, from.step * (0.78 + 0.07 * Math.sin(t * 16)) + 500 * (1 - ease(t / 0.22)), 0, TAU);
+        g.stroke();
+        g.globalAlpha = 1;
+      }
+    } else stripe(inks[win], lerp(tops[win], -80, k), lerp(lowOf(win, n), H + 80, k), slantOf(win), ...spot, C * 0.5);
     g.strokeStyle = "#ffffff";
     for (const wait of [0.08, 0.22]) {
-      const r = (t - wait) / 0.55;
+      const r = (t - held - wait) / 0.55;
       if (r <= 0 || r >= 1) continue;
       g.lineWidth = 60 * (1 - r);
       g.beginPath();
       g.arc(540, middle, 200 + r * 1100, 0, TAU);
       g.stroke();
     }
-    confetti(t - 0.16);
-    const name = names[win];
+    confetti(t - held - 0.16);
+    const name = crowd ? crowd.odd : names[win];
     const full = { mercury: 1000, venus: 1080, mars: 1080, banana: 1150, gold: 1080, gallium: 1080 }[name] ?? 1060;
     const melting = name === "gallium" ? ease((t - 0.45) / 1.5) : 0;
-    const bounce = Math.abs(Math.sin(C * 4.2)) * 34 * ease((t - 0.6) / 0.4) * (name === "gallium" ? 0 : 1);
-    toy(name, spot[0], spot[1] - bounce, lerp(550, full, k) + (spring(t * 1.5) - 1) * 180 * k, { turn: name === "banana" ? Math.sin(C * 2) * 0.45 : name === "gallium" ? 0.35 * Math.sin(C) : C * 1.1, tilt: Math.sin(C * 2.6) * 0.07 * (1 - melting), melting });
+    const bounce = Math.abs(Math.sin(C * 4.2)) * 34 * ease((t - held - 0.6) / 0.4) * (name === "gallium" ? 0 : 1);
+    toy(name, spot[0], spot[1] - bounce, lerp(crowd ? from.step * crowd.size * 1.15 : wide, full, k) + (spring((t - held) * 1.5) - 1) * 180 * k, { flip: crowd?.flip, turn: name === "gallium" ? 0.35 * Math.sin(C) : FLAT.includes(name) ? Math.sin(C * 2) * 0.45 * k : C * 1.1, tilt: Math.sin(C * 2.6) * 0.07 * (1 - melting), melting });
     const [word, ...fact] = stage.fact;
     write(word, 540, 290, fit(word, 250, 940), SUN, { edge: DARK, size: lerp(2.2, 1, ease((t - 0.08) / 0.16)) * (t > 0.08 ? 1 : 0) + 0.04 * Math.sin(C * 6), tilt: -0.03 });
     const px = Math.min(...fact.map((s) => fit(s, 84, 840)));
-    card(540, 1560, spring((t - 0.5) * 1.5), DARK, -0.03, () => {
+    card(540, 1560, spring((t - held - 0.5) * 1.5), DARK, -0.03, () => {
       const high = 70 + fact.length * px * 1.22;
       g.fillStyle = DARK;
       g.fillRect(-466, -high / 2 + 16, 960, high);

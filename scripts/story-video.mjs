@@ -5,7 +5,7 @@
 //   node scripts/story-video.mjs            writes e2e-results/story/idle-car-empire-story-ru.mp4
 //   STORY_LANG=en node scripts/story-video.mjs      the English one, -en.mp4
 //   STORY=sleep|rival node scripts/story-video.mjs  the other stories, idle-car-empire-story-<name>-<lang>.mp4
-//   STORY=punch ...                        the quiz in loud stripes of color (scripts/story-punch.js)
+//   STORY=punch|duel|odd ...               quizzes in loud stripes of color (scripts/story-punch.js)
 //   STILLS=1 node scripts/story-video.mjs   only e2e-results/story/stills-ru.png, one picture per scene
 //   STILLS=1.5,4,9 ...                      the same, at these seconds
 // CHROMIUM_PATH: a Chrome or Edge on this machine.
@@ -340,10 +340,62 @@ const PUNCH_WORDS = {
   en: { ...QUIZ_WORDS.en, head: ["ONLY FOR", "FAST BRAINS"], rows: [["3", "QUESTIONS"], ["3", "SECONDS"], ["3 / 3", "CAN YOU?"]], scores: [["3 / 3", "GENIUS!"], ["2 / 3", "STRONG!"], ["0–1", "TRY AGAIN"]], hook: "Three questions, three seconds each. Can you get them all?" },
   ru: { ...QUIZ_WORDS.ru, head: ["ТОЛЬКО ДЛЯ", "БЫСТРЫХ УМОВ"], rows: [["3", "ВОПРОСА"], ["3", "СЕКУНДЫ"], ["3 / 3", "СМОЖЕШЬ?"]], scores: [["3 / 3", "ГЕНИЙ!"], ["2 / 3", "СИЛЬНО!"], ["0–1", "ЕЩЁ РАЗ!"]], hook: "Три вопроса, по три секунды. Ответишь на все?" },
 };
-STORIES.punch = quizScenes(STORY_LANG, PUNCH, PUNCH_WORDS[STORY_LANG]).map(({ say, en, tail, ticks, sfx, min, loop, mode = "ask", big, button, round, q, opts, answer, fact }, i) => ({
-  say, en, tail, ticks, sfx, min, loop, clean: true, look: "own", cut: mode !== "reveal",
-  world: { mode, set: PUNCH[Math.floor((i - 1) / 2)]?.set, title: mode === "intro" ? PUNCH_WORDS[STORY_LANG].rows : big, head: PUNCH_WORDS[STORY_LANG].head, scores: PUNCH_WORDS[STORY_LANG].scores, button, round, q, opts, answer, fact },
+/** Cards for scripts/story-punch.js, with `wait` seconds to answer. */
+const punchScenes = (kind, rounds, w, wait = 3) => quizScenes(STORY_LANG, rounds, w).map(({ say, en, tail, ticks, sfx, min, loop, mode = "ask", big, button, round, q, opts, answer, fact }, i) => ({
+  say, en, tail: ticks ? wait : tail, ticks: ticks && wait, sfx, min, loop, clean: true, look: "own", cut: mode !== "reveal",
+  world: { kind, wait, mode, set: rounds[Math.floor((i - 1) / 2)]?.set, title: mode === "intro" ? w.rows : big, head: w.head, scores: w.scores, button, round, q, opts, answer, fact },
 }));
+STORIES.punch = punchScenes("punch", PUNCH, PUNCH_WORDS[STORY_LANG]);
+
+// three duels with a surprise (sources: weather.gov for lightning; 21 to 26 km against 8.8 km for Olympus Mons; Crowther 2015 for the trees)
+const DUELS = [
+  {
+    set: "heat", answer: 1,
+    en: { q: ["WHICH IS", "HOTTER?"], opts: ["THE SUN'S\nSURFACE", "LIGHTNING"], fact: ["LIGHTNING!", "ABOUT 5 TIMES HOTTER", "THAN THE SUN'S SURFACE"], ask: "Which is hotter: the surface of the Sun, or lightning?", tell: "Lightning! It's about five times hotter than the surface of the Sun." },
+    ru: { q: ["ЧТО", "ГОРЯЧЕЕ?"], opts: ["ПОВЕРХНОСТЬ\nСОЛНЦА", "МОЛНИЯ"], fact: ["МОЛНИЯ!", "ПРИМЕРНО В 5 РАЗ ГОРЯЧЕЕ", "ПОВЕРХНОСТИ СОЛНЦА"], ask: "Что горячее: поверхность Солнца или молния?", tell: "Молния! Она примерно в пять раз горячее поверхности Солнца." },
+  },
+  {
+    set: "peak", answer: 0,
+    en: { q: ["WHERE IS THE", "TALLER VOLCANO?"], opts: ["MARS", "EARTH"], fact: ["MARS!", "OLYMPUS MONS IS ABOUT", "2.5 TIMES EVEREST"], ask: "Where is the taller volcano: on Mars, or on Earth?", tell: "On Mars! Olympus Mons is about two and a half times as tall as Mount Everest." },
+    ru: { q: ["ГДЕ ВУЛКАН", "ВЫШЕ?"], opts: ["НА МАРСЕ", "НА ЗЕМЛЕ"], fact: ["НА МАРСЕ!", "ГОРА ОЛИМП ПРИМЕРНО", "В 2,5 РАЗА ВЫШЕ ЭВЕРЕСТА"], ask: "Где вулкан выше: на Марсе или на Земле?", tell: "На Марсе! Гора Олимп примерно в два с половиной раза выше Эвереста." },
+  },
+  {
+    set: "many", answer: 1,
+    en: { q: ["WHICH ARE", "THERE MORE OF?"], opts: ["STARS IN\nOUR GALAXY", "TREES\nON EARTH"], fact: ["TREES!", "ABOUT 3 TRILLION,", "MORE THAN THE STARS"], ask: "Last one. Which are there more of: stars in our galaxy, or trees on Earth?", tell: "Trees! Earth has about three trillion of them. That's more than the stars in our galaxy." },
+    ru: { q: ["ЧЕГО", "БОЛЬШЕ?"], opts: ["ЗВЁЗД\nВ ГАЛАКТИКЕ", "ДЕРЕВЬЕВ\nНА ЗЕМЛЕ"], fact: ["ДЕРЕВЬЕВ!", "ОКОЛО 3 ТРИЛЛИОНОВ,", "БОЛЬШЕ, ЧЕМ ЗВЁЗД"], ask: "Последняя битва. Чего больше: звёзд в нашей галактике или деревьев на Земле?", tell: "Деревьев! На Земле их около трёх триллионов. Это больше, чем звёзд в нашей галактике." },
+  },
+];
+const DUEL_WORDS = {
+  en: { ...PUNCH_WORDS.en, head: ["BATTLE", "OF FACTS!"], rows: [["3", "BATTLES"], ["3", "SECONDS"]], hook: "Battle of facts! Three battles, three seconds each. Pick the winners!" },
+  ru: { ...PUNCH_WORDS.ru, head: ["БИТВА", "ФАКТОВ!"], rows: [["3", "БИТВЫ"], ["3", "СЕКУНДЫ"]], hook: "Битва фактов! Три битвы, по три секунды. Угадай победителей!" },
+};
+STORIES.duel = punchScenes("duel", DUELS, DUEL_WORDS[STORY_LANG]);
+
+// find the one that is different, five seconds for each crowd
+const ODD = [
+  {
+    set: "easy",
+    en: { q: ["LEVEL 1: EASY", "FIND THE ODD ONE!"], fact: ["RASPBERRY!", "AMONG THE", "STRAWBERRIES"], ask: "Level one. Easy!", tell: "There it is, the raspberry!" },
+    ru: { q: ["УРОВЕНЬ 1: ЛЕГКО", "НАЙДИ ЛИШНЕЕ!"], fact: ["МАЛИНА!", "СПРЯТАЛАСЬ", "СРЕДИ КЛУБНИКИ"], ask: "Первый уровень. Легко!", tell: "Вот она, малина!" },
+  },
+  {
+    set: "middle",
+    en: { q: ["LEVEL 2: TRICKY", "FIND THE ODD ONE!"], fact: ["HERE!", "THIS BANANA FACES", "THE OTHER WAY"], ask: "Level two. Look closely!", tell: "Here! This banana faces the other way." },
+    ru: { q: ["УРОВЕНЬ 2: СЛОЖНЕЕ", "НАЙДИ ЛИШНЕЕ!"], fact: ["ВОТ ОН!", "ЭТОТ БАНАН СМОТРИТ", "В ДРУГУЮ СТОРОНУ"], ask: "Второй уровень. Смотри внимательно!", tell: "Вот он! Этот банан смотрит в другую сторону." },
+  },
+  {
+    set: "hard",
+    en: { q: ["LEVEL 3: HARD", "FIND THE ODD ONE!"], fact: ["HERE!", "THIS STAR HAS SIX", "POINTS, NOT FIVE"], ask: "Level three. The hardest one!", tell: "Here! This star has six points, not five." },
+    ru: { q: ["УРОВЕНЬ 3: СЛОЖНО", "НАЙДИ ЛИШНЕЕ!"], fact: ["ВОТ ОНА!", "У ЭТОЙ ЗВЕЗДЫ ШЕСТЬ", "ЛУЧЕЙ, А НЕ ПЯТЬ"], ask: "Третий уровень. Самый сложный!", tell: "Вот она! У этой звезды шесть лучей, а не пять." },
+  },
+];
+const ODD_WORDS = {
+  en: { ...PUNCH_WORDS.en, head: ["FIND THE", "ODD ONE!"], rows: [["3", "LEVELS"], ["5", "SECONDS"], ["3 / 3", "CAN YOU?"]], scores: [["3 / 3", "EAGLE EYE!"], ["2 / 3", "STRONG!"], ["0–1", "TRY AGAIN"]], hook: "Find the odd one! Three levels, five seconds each. The last one is the hardest!" },
+  ru: { ...PUNCH_WORDS.ru, head: ["НАЙДИ", "ЛИШНЕЕ!"], rows: [["3", "УРОВНЯ"], ["5", "СЕКУНД"], ["3 / 3", "СМОЖЕШЬ?"]], scores: [["3 / 3", "ЗОРКИЙ ГЛАЗ!"], ["2 / 3", "СИЛЬНО!"], ["0–1", "ЕЩЁ РАЗ!"]], hook: "Найди лишнее! Три уровня, по пять секунд. Последний самый сложный!" },
+};
+STORIES.odd = punchScenes("odd", ODD, ODD_WORDS[STORY_LANG], 5);
+/** The file with the 3D pictures of a story. */
+const PICTURES = { duel: "punch", odd: "punch" }[STORY] ?? STORY;
 
 // a bedtime story, nothing to do with the game: a lighthouse that is afraid of the dark
 // (scripts/story-tale.js; its music comes from scripts/story-score.py)
@@ -481,7 +533,7 @@ mkdirSync(WORK, { recursive: true });
 await speak();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const usesWorld = SCENES.some((s) => s.world);
-const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", ["space", "tale", "punch"].includes(STORY) || SONG ? `story-${STORY}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
+const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", ["space", "tale", "punch"].includes(PICTURES) || SONG ? `story-${PICTURES}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
 await ctx.route("https://story.test/**", (route) => {
