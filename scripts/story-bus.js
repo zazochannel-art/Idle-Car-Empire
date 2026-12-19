@@ -2,111 +2,12 @@
 // world, a big ball bounces in for every color, a baby dinosaur hops out of it into the bus, and the
 // bus takes the color. Bundled for the browser; the picture depends only on the clock it is given.
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { band, clamp, DAY, ease, hash, kit, lerp, PAINT, spring, TAU } from "./story-kit.js";
 
-const TAU = Math.PI * 2;
-const PAINT = ["#ff2b3f", "#ffdc00", "#2fcf4a", "#2387ff"];
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const ease = (x) => {
-  const k = clamp(x);
-  return k * k * (3 - 2 * k);
-};
-const lerp = (a, b, k) => a + (b - a) * k;
-const hash = (n) => {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
-/** Grows past its size and settles. */
-const spring = (x) => (x <= 0 ? 0 : 1 - Math.exp(-6 * x) * Math.cos(x * 11));
+export { load } from "./story-kit.js";
 
 export function make(W, H) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  renderer.setSize(W, H, false);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.02;
-  const out = document.createElement("canvas");
-  out.width = W;
-  out.height = H;
-  const g = out.getContext("2d");
-
-  const scene = new THREE.Scene();
-  const light = new THREE.PMREMGenerator(renderer);
-  scene.environment = light.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.55;
-  scene.fog = new THREE.Fog("#c9f1ff", 45, 120);
-  const camera = new THREE.PerspectiveCamera(36, W / H, 0.5, 300);
-  scene.add(new THREE.HemisphereLight("#e8f7ff", "#8fd36a", 1.1));
-  const sun = new THREE.DirectionalLight("#fff3d6", 2.3);
-  sun.position.set(9, 20, 13);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
-  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 18, bottom: -16, near: 1, far: 70 });
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.03;
-  scene.add(sun);
-
-  const picture = (w, h, draw) => {
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    draw(c.getContext("2d"), w, h);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-  };
-  scene.background = picture(16, 1024, (c, w, h) => {
-    const sky = c.createLinearGradient(0, 0, 0, h);
-    [[0, "#2f9dff"], [0.35, "#7fd0ff"], [0.62, "#d8f6ff"], [1, "#fff6dc"]].forEach(([at, color]) => sky.addColorStop(at, color));
-    c.fillStyle = sky;
-    c.fillRect(0, 0, w, h);
-  });
-
-  // ---- building blocks
-  const gloss = (color, extra) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.2, ...extra });
-  const shared = new Map();
-  const mat = (color) => {
-    if (!shared.has(color)) shared.set(color, gloss(color));
-    return shared.get(color);
-  };
-  const mesh = (parent, geometry, material, x = 0, y = 0, z = 0) => {
-    const m = new THREE.Mesh(geometry, typeof material === "string" ? mat(material) : material);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    parent.add(m);
-    return m;
-  };
-  const BALL = new THREE.SphereGeometry(1, 40, 28);
-  const ball = (parent, rx, ry, rz, material, x, y, z) => {
-    const m = mesh(parent, BALL, material, x, y, z);
-    m.scale.set(rx, ry, rz);
-    return m;
-  };
-  const box = (parent, w, h, d, material, x, y, z, r = 0.15) => mesh(parent, new RoundedBoxGeometry(w, h, d, 4, Math.min(r, w / 2.01, h / 2.01, d / 2.01)), material, x, y, z);
-  const tube = (parent, r, h, material, x, y, z, top = r) => mesh(parent, new THREE.CylinderGeometry(top, r, h, 28), material, x, y, z);
-  const pill = (parent, r, long, material, x, y, z) => mesh(parent, new THREE.CapsuleGeometry(r, long, 8, 20), material, x, y, z);
-  const group = (parent, x = 0, y = 0, z = 0) => {
-    const it = new THREE.Group();
-    it.position.set(x, y, z);
-    parent.add(it);
-    return it;
-  };
-  /** A round eye that looks ahead; returns the part that blinks. */
-  const eye = (parent, r, x, y, z, iris = "#4a2a12") => {
-    const e = group(parent, x, y, z);
-    ball(e, r, r * 1.12, r * 0.62, "#ffffff", 0, 0, 0);
-    ball(e, r * 0.66, r * 0.74, r * 0.3, iris, 0, -r * 0.02, r * 0.42);
-    ball(e, r * 0.42, r * 0.5, r * 0.22, "#12121c", 0, -r * 0.02, r * 0.56);
-    const shine = new THREE.MeshBasicMaterial({ color: "#ffffff" });
-    ball(e, r * 0.17, r * 0.19, r * 0.07, shine, -r * 0.2, r * 0.24, r * 0.75).castShadow = false;
-    ball(e, r * 0.08, r * 0.09, r * 0.05, shine, r * 0.18, -r * 0.2, r * 0.76).castShadow = false;
-    return e;
-  };
-
+  const { renderer, scene, camera, out, g, picture, gloss, mat, mesh, ball, box, tube, pill, group, eye, laugh, dummy, shower, write, widthOf, title, lyrics } = kit(W, H, { sky: DAY });
   // ---- the ground, the road and what passes by
   const ground = mesh(scene, new THREE.PlaneGeometry(260, 260), new THREE.MeshStandardMaterial({ color: "#7fdc55", roughness: 1 }), 0, -0.02, -60);
   ground.rotation.x = -Math.PI / 2;
@@ -235,11 +136,6 @@ export function make(W, H) {
     box(mirror, 0.16, 0.56, 0.34, "#5b3fc4", 0, 0, 0, 0.08);
   }
   const busMouth = group(shell, 0, 1.72, 2.5);
-  const lips = new THREE.Shape();
-  lips.moveTo(-0.66, 0.1);
-  lips.quadraticCurveTo(0, -0.04, 0.66, 0.1);
-  lips.bezierCurveTo(0.6, -0.62, -0.6, -0.62, -0.66, 0.1);
-  const laugh = new THREE.ExtrudeGeometry(lips, { depth: 0.06, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3, curveSegments: 24 });
   mesh(busMouth, laugh, "#7d1630", 0, 0, 0);
   ball(busMouth, 0.3, 0.14, 0.05, "#ff6f88", 0, -0.3, 0.09);
   box(shell, 3.2, 0.26, 0.4, "#d9d6ee", 0, 0.66, 2.46, 0.12);
@@ -346,54 +242,6 @@ export function make(W, H) {
   bits.castShadow = true;
   bits.frustumCulled = false;
   scene.add(bits);
-  const PAPERS = 160;
-  const papers = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.13, 0.02), new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }), PAPERS);
-  papers.frustumCulled = false;
-  scene.add(papers);
-  for (let i = 0; i < PAPERS; i++) papers.setColorAt(i, new THREE.Color([...PAINT, "#ff7ac0", "#a66bff"][i % 6]));
-  const dummy = new THREE.Object3D();
-
-  // ---- the words
-  const FACE = '"Segoe UI Black", "Arial Black", sans-serif';
-  const write = (s, x, y, px, fill, size = 1, tilt = 0) => {
-    g.save();
-    g.translate(x, y);
-    g.rotate(tilt);
-    g.scale(size, size);
-    g.font = `900 ${px}px ${FACE}`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.lineJoin = "round";
-    g.lineWidth = px * 0.34;
-    g.strokeStyle = "#2a1b5e";
-    g.strokeText(s, 0, px * 0.05);
-    g.lineWidth = px * 0.2;
-    g.strokeStyle = "#ffffff";
-    g.strokeText(s, 0, 0);
-    g.fillStyle = fill;
-    g.fillText(s, 0, 0);
-    g.restore();
-  };
-  const widthOf = (s, px) => {
-    g.font = `900 ${px}px ${FACE}`;
-    return g.measureText(s).width;
-  };
-  /** A line of the song: the word being sung jumps up and turns into its color. */
-  const line = (chunks, y, clock, color, shown, first) => {
-    const texts = chunks.map((c, i) => (i || !first ? c.text : c.text[0].toUpperCase() + c.text.slice(1)));
-    const px = Math.min(104, Math.floor((104 * 930) / (texts.reduce((s, t) => s + widthOf(t, 104), 0) + (texts.length - 1) * 31)));
-    const gap = px * 0.3;
-    const widths = texts.map((t) => widthOf(t, px));
-    let x = 540 - (widths.reduce((a, b) => a + b, 0) + gap * (texts.length - 1)) / 2;
-    chunks.forEach((c, i) => {
-      const from = c.show ?? c.notes[0].at;
-      const now = clock >= from - 0.04 && clock < (chunks[i + 1]?.show ?? from + 0.5);
-      const hop = now ? Math.sin(Math.PI * clamp((clock - from + 0.04) / 0.28)) : 0;
-      const painted = c.paint ? color : clock >= from - 0.04 ? "#ff3d8b" : "#3b2a7a";
-      write(texts[i], x + widths[i] / 2, y - hop * 26, px, painted, shown * (1 + hop * 0.16), hop * 0.04 * (i % 2 ? 1 : -1));
-      x += widths[i] + gap;
-    });
-  };
 
   const render = ({ stage, local, clock }) => {
     const { part, song } = stage;
@@ -471,19 +319,7 @@ export function make(W, H) {
       bits.instanceMatrix.needsUpdate = true;
       bits.instanceColor.needsUpdate = true;
     }
-    papers.visible = party;
-    if (party) {
-      const fall = clock - song.starts[5];
-      for (let i = 0; i < PAPERS; i++) {
-        const y = 15 - ((hash(i + 3) * 15 + fall * (2.4 + hash(i + 7) * 2)) % 15);
-        dummy.position.set((hash(i) - 0.5) * 11 + Math.sin(fall * 2 + i) * 0.4, y + (fall < 1.2 ? (1 - ease(fall / 1.2)) * 14 : 0), (hash(i + 13) - 0.5) * 12);
-        dummy.rotation.set(fall * (2 + hash(i) * 4) + i, fall * 3 + i, i);
-        dummy.scale.setScalar(1);
-        dummy.updateMatrix();
-        papers.setMatrixAt(i, dummy.matrix);
-      }
-      papers.instanceMatrix.needsUpdate = true;
-    }
+    shower(party ? clock - song.starts[5] : -1);
 
     // the dinosaurs: out of the ball, a dance, a jump into the bus
     const singing = (stage.rows ?? []).flat().some((c) => c.notes.some((n) => clock >= n.at && clock < n.at + n.long * 0.75));
@@ -552,26 +388,9 @@ export function make(W, H) {
     g.drawImage(renderer.domElement, 0, 0);
 
     // the words
-    if (stage.title) {
-      const n = stage.title.length;
-      stage.title.forEach((row, r) => {
-        const px = Math.min(170, Math.floor((170 * 900) / Math.max(...stage.title.map((s) => widthOf(s, 170)))));
-        const letters = [...row];
-        let x = 540 - widthOf(row, px) / 2;
-        letters.forEach((c, i) => {
-          const w = widthOf(c, px);
-          const size = part === 0 ? spring(t * 1.6 - i * 0.03 - r * 0.12 + 0.35) : spring(t * 2 - i * 0.05);
-          if (c !== " " && size > 0) write(c, x + w / 2, 330 + (r - (n - 1) / 2) * px * 1.2 + Math.sin(clock * 5 + i * 0.7) * 12, px, PAINT[(i + r) % 4], size, Math.sin(clock * 4 + i) * 0.05);
-          x += w;
-        });
-      });
-    }
+    if (stage.title) title(stage.title, t, clock, part === 0);
     if (stage.rows) {
-      const row = b < 7.8 ? 0 : 1;
-      const half = Math.ceil(stage.rows[row].length / 2);
-      const shown = spring((b - row * 7.8) * song.beat * 4 + 0.15);
-      line(stage.rows[row].slice(0, half), 240, clock, PAINT[Math.max(0, verse)], shown, true);
-      line(stage.rows[row].slice(half), 372, clock, PAINT[Math.max(0, verse)], shown);
+      lyrics(stage.rows, b, clock, song.beat, PAINT[Math.max(0, verse)]);
       // the name of the color, as the ball bursts
       if (verse >= 0 && b > 6 && b < 10.4) {
         const s = spring((b - 6) * song.beat * 1.8) * (1 - ease((b - 9.6) / 0.8));
@@ -583,145 +402,22 @@ export function make(W, H) {
   return { render };
 }
 
-let voice = null;
-let record = null;
-/** The singer's track, and the finished song when there is one (scripts/story-sing.py). */
-export async function load(a, { recorded } = {}) {
-  voice = await a.decodeAudioData(await (await fetch("work/song.wav")).arrayBuffer());
-  if (recorded) record = await a.decodeAudioData(await (await fetch("work/record.wav")).arrayBuffer());
-}
-
-/** The band: plucked strings, bass, drums and bells under the singing, with the sounds of the story. */
-export function score(a, dest, timeline, total, { demo } = {}) {
-  const song = timeline[0].world.song;
-  const B = song.beat;
-  const end = a.createDynamicsCompressor();
-  end.threshold.value = -9;
-  end.ratio.value = 12;
-  end.attack.value = 0.002;
-  end.release.value = 0.12;
-  const master = a.createGain();
-  master.gain.value = 0.62;
-  end.connect(master).connect(dest);
-  const bus = a.createGain();
-  bus.gain.value = 0.5;
-  bus.connect(end);
-  const singer = a.createBufferSource();
-  singer.buffer = voice;
-  const loud = a.createGain();
-  loud.gain.value = 1.9;
-  const clear = a.createBiquadFilter();
-  clear.type = "highshelf";
-  clear.frequency.value = 3200;
-  clear.gain.value = 4;
-  singer.connect(clear).connect(loud).connect(end);
-  // a small room
-  const room = a.createDelay(0.5);
-  room.delayTime.value = 0.11;
-  const back = a.createGain();
-  back.gain.value = 0.28;
-  const wet = a.createGain();
-  wet.gain.value = 0.16;
-  loud.connect(room);
-  room.connect(back).connect(room);
-  room.connect(wet).connect(end);
-  singer.start(0);
-
-  const hz = (half) => 220 * 2 ** (half / 12);
-  const note = (f, at, long, level, type = "triangle", to = f) => {
-    const o = a.createOscillator();
-    const v = a.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f, at);
-    if (to !== f) o.frequency.exponentialRampToValueAtTime(to, at + long);
-    v.gain.setValueAtTime(0.0001, at);
-    v.gain.linearRampToValueAtTime(level, at + 0.006);
-    v.gain.exponentialRampToValueAtTime(0.0001, at + long);
-    o.connect(v).connect(bus);
-    o.start(at);
-    o.stop(at + long + 0.02);
-  };
-  const hiss = a.createBuffer(1, a.sampleRate, a.sampleRate);
-  const data = hiss.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = hash(i + 0.5) * 2 - 1;
-  const noise = (at, long, level, type, from, to = from) => {
-    const s = a.createBufferSource();
-    const f = a.createBiquadFilter();
-    const v = a.createGain();
-    s.buffer = hiss;
-    f.type = type;
-    f.Q.value = 0.8;
-    f.frequency.setValueAtTime(from, at);
-    f.frequency.exponentialRampToValueAtTime(to, at + long);
-    v.gain.setValueAtTime(level, at);
-    v.gain.exponentialRampToValueAtTime(0.0001, at + long);
-    s.connect(f).connect(v).connect(bus);
-    s.start(at, 0, long + 0.02);
-  };
-  // half bars: one, one, five, five / one, four, five, one
-  const CHORDS = { I: [0, 4, 7], IV: [5, 9, 12], V: [-5, -1, 2] };
-  const PLAN = ["I", "I", "V", "V", "I", "IV", "V", "I"];
-  if (record) {
-    const s = a.createBufferSource();
-    const v = a.createGain();
-    s.buffer = record;
-    // our own band opens under the spoken words, the recording takes over for the first verse
-    const from = song.starts[1] - 0.16;
-    v.gain.setValueAtTime(0, 0);
-    v.gain.setValueAtTime(0, from);
-    v.gain.linearRampToValueAtTime(1.4, from + 0.08);
-    s.connect(v).connect(end);
-    s.start(0);
-  }
-  song.parts.forEach((beats, part) => {
-    if (record && part) return;
-    const key = song.keys[part];
-    for (let n = 0; n < beats; n++) {
-      const at = song.starts[part] + n * B;
-      const quiet = part === 0 && n < 2;
-      const last = part === 6 && n >= 4;
-      const chord = CHORDS[part === 6 ? "I" : PLAN[Math.floor((n % 16) / 2)]].map((h) => h + key);
-      if (last) {
-        if (n === 4) for (const h of [-24, -12, ...chord, 12 + key, 16 + key]) note(hz(h + (h < 0 ? key : 0)), at, 1.2, 0.22);
-        continue;
-      }
-      note(hz(chord[0] - 12 - (n % 2 ? (chord[0] > 0 ? 5 : -7) : 0)), at, B * 0.8, 0.5, "triangle");
-      note(hz(chord[0] - 24), at, B * 0.5, 0.3, "sine");
-      if (!quiet) {
-        // strum between the beats
-        chord.forEach((h, i) => note(hz(h + 12), at + B / 2 + i * 0.012, 0.22, 0.13, "sawtooth"));
-        if (n % 2 === 0) note(140, at, 0.16, 0.85, "sine", 45);
-        else {
-          noise(at, 0.13, 0.4, "bandpass", 1700);
-          noise(at + 0.013, 0.1, 0.3, "bandpass", 2100);
-        }
-        for (const h of [0, 0.5]) noise(at + h * B, 0.045, 0.13, "highpass", 7500);
-      }
-      // bells on top when nobody sings the tune, and all through the rainbow
-      if (part === 0 || part === 5 || part === 6) note(hz(chord[(n * 2) % 3] + 24), at, 0.5, 0.13, "sine");
-      if (part === 5) note(hz(chord[(n * 2 + 1) % 3] + 24), at + B / 2, 0.4, 0.1, "sine");
+/** The band, with the sounds of the story. */
+export const score = (a, dest, timeline, total, options) =>
+  band(a, dest, timeline, options, ({ note, noise, hz, song, B }) => {
+    for (const at of [0.04, 0.3]) for (const f of [415, 523]) note(f, at, 0.2, 0.3, "square", f * 0.99);
+    for (let v = 1; v <= 4; v++) {
+      const from = song.starts[v];
+      for (let n = 0; n < 4; n++) note(150 + n * 18, from + (n + 0.5) * B, 0.24, 0.4, "sine", 380 + n * 40);
+      const burst = from + 6.05 * B;
+      noise(burst, 0.35, 0.9, "lowpass", 3500, 300);
+      note(520, burst, 0.12, 0.5, "sine", 1500);
+      [0, 4, 7, 12, 16].forEach((h, i) => note(hz(h + 24 + song.keys[v]), burst + 0.05 + i * 0.05, 0.35, 0.14, "sine"));
+      note(330, from + 9.6 * B, 2.2 * B, 0.26, "sine", 1250);
+      note(300, from + 12 * B, 0.2, 0.5, "sine", 95);
+    }
+    for (const s of [song.starts[5], song.starts[6]]) {
+      noise(s, 0.9, 0.5, "highpass", 5000);
+      [0, 4, 7, 12, 16, 19].forEach((h, i) => note(hz(h + 12 + song.keys[5]), s + i * 0.05, 0.5, 0.14, "triangle"));
     }
   });
-  // a xylophone plays the tune with the singer
-  if (!record) for (const s of timeline) for (const c of (s.world.rows ?? []).flat()) for (const n of c.notes) {
-    note(hz(n.half + 12), n.at, 0.28, 0.17, "sine");
-    note(hz(n.half + 36), n.at, 0.07, 0.05, "sine");
-  }
-  if (demo) return;
-  // the story
-  for (const at of [0.04, 0.3]) for (const f of [415, 523]) note(f, at, 0.2, 0.3, "square", f * 0.99);
-  for (let v = 1; v <= 4; v++) {
-    const from = song.starts[v];
-    for (let n = 0; n < 4; n++) note(150 + n * 18, from + (n + 0.5) * B, 0.24, 0.4, "sine", 380 + n * 40);
-    const burst = from + 6.05 * B;
-    noise(burst, 0.35, 0.9, "lowpass", 3500, 300);
-    note(520, burst, 0.12, 0.5, "sine", 1500);
-    [0, 4, 7, 12, 16].forEach((h, i) => note(hz(h + 24 + song.keys[v]), burst + 0.05 + i * 0.05, 0.35, 0.14, "sine"));
-    note(330, from + 9.6 * B, 2.2 * B, 0.26, "sine", 1250);
-    note(300, from + 12 * B, 0.2, 0.5, "sine", 95);
-  }
-  for (const s of [song.starts[5], song.starts[6]]) {
-    noise(s, 0.9, 0.5, "highpass", 5000);
-    [0, 4, 7, 12, 16, 19].forEach((h, i) => note(hz(h + 12 + song.keys[5]), s + i * 0.05, 0.5, 0.14, "triangle"));
-  }
-}

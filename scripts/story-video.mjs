@@ -14,7 +14,7 @@ import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
-import { busScenes, singBus } from "./story-song.mjs";
+import { SONG_NAMES, songBrief, songScenes, singSong } from "./story-song.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 const WORK = join(ROOT, "e2e-results", "story");
@@ -25,7 +25,7 @@ const STORY_LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
 const STORY = process.env.STORY || "junk";
 const TAG = STORY === "junk" ? "" : STORY + "-";
 /** M1 to M5 and F1 to F5 are the model's voices. */
-const VOICE = process.env.VOICE || (STORY === "bus" ? "F1" : "M1");
+const VOICE = process.env.VOICE || (SONG_NAMES.includes(STORY) ? "F1" : "M1");
 /** Supertonic 3 (huggingface.co/Supertone/supertonic-3, OpenRAIL-M: say that the voice is AI) in
  *  model/, and in runtime/ its nodejs/helper.js (github.com/supertone-inc/supertonic) next to
  *  onnxruntime-node. Not committed. */
@@ -311,8 +311,10 @@ const TOON_WORDS = {
 };
 STORIES.toon = quizScenes(STORY_LANG, TOON, TOON_WORDS[STORY_LANG]).map(({ big, bigEn: _, emoji: __, ...s }) => ({ ...s, art: "quizToon", title: big }));
 
-// a song for small children: a little bus learns its colors (scripts/story-song.mjs, scripts/story-bus.js)
-STORIES.bus = busScenes(STORY_LANG, process.env.SUNG === "1");
+// songs for small children (scripts/story-song.mjs; the pictures are in story-bus.js, story-train.js, story-sea.js)
+const SONG = SONG_NAMES.includes(STORY);
+const SUNG = STORY !== "bus" || process.env.SUNG === "1" || !!process.env.RECORD;
+if (SONG) STORIES[STORY] = songScenes(STORY, STORY_LANG, SUNG);
 
 // a date, and a factory that will not wait
 STORIES.date = [
@@ -364,13 +366,13 @@ if (STORY === "viral" && STORY_LANG !== "en") throw new Error("STORY=" + STORY +
 
 /** Each line as a WAV file, read by the Supertonic voice model. */
 async function speak() {
-  const voiced = STORY === "bus" || SCENES.some((s) => !s.silent);
+  const voiced = SONG || SCENES.some((s) => !s.silent);
   const st = voiced && (await import(pathToFileURL(join(TTS, "runtime", "helper.js")).href));
   const tts = voiced && (await st.loadTextToSpeech(join(TTS, "model", "onnx")));
   const style = voiced && st.loadVoiceStyle([join(TTS, "model", "voice_styles", VOICE + ".json")]);
-  if (STORY === "bus" && !process.env.STILLS && !process.env.COVER) {
+  if (SONG && !process.env.STILLS && !process.env.COVER) {
     mkdirSync(join(WORK, "spoken"), { recursive: true });
-    const { wave, rate, log } = await singBus(STORY_LANG, async (text, pace) => {
+    const { wave, rate, log } = await singSong(STORY, STORY_LANG, async (text, pace) => {
       // each word is spoken once and kept
       const kept = join(WORK, "spoken", createHash("sha1").update([STORY_LANG, VOICE, pace, text].join("|")).digest("hex") + ".f32");
       if (existsSync(kept)) return { wave: new Float32Array(new Uint8Array(readFileSync(kept)).buffer), rate: tts.sampleRate };
@@ -378,7 +380,7 @@ async function speak() {
       const wave = Float32Array.from(wav.slice(0, Math.floor(tts.sampleRate * duration[0])));
       writeFileSync(kept, Buffer.from(wave.buffer));
       return { wave, rate: tts.sampleRate };
-    }, process.env.SUNG === "1", { words: !process.env.DEMO, lines: !process.env.RECORD });
+    }, SUNG, { words: !process.env.DEMO, lines: !process.env.RECORD });
     if (process.env.RECORD) writeFileSync(join(WORK, "record.wav"), readFileSync(process.env.RECORD));
     st.writeWavFile(join(WORK, "song.wav"), [...wave], rate);
     console.log("song: " + log.join("\n  "));
@@ -421,7 +423,7 @@ mkdirSync(WORK, { recursive: true });
 await speak();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const usesWorld = SCENES.some((s) => s.world);
-const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", { space: "story-space.js", bus: "story-bus.js" }[STORY] ?? "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
+const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", STORY === "space" || SONG ? `story-${STORY}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
 await ctx.route("https://story.test/**", (route) => {
@@ -440,11 +442,12 @@ if (STORY === "toon") await page.addScriptTag({ path: join(ROOT, "scripts", "sto
 await page.addScriptTag({ path: join(ROOT, "scripts", "story-art.js") });
 const result = await page.evaluate(
   async ({ scenes, ...options }) => window.makeStory(scenes, options),
-  { scenes: SCENES, words: WORDS[STORY_LANG], stills: process.env.STILLS?.includes(",") ? process.env.STILLS.split(",").map(Number) : !!process.env.STILLS, cover: process.env.COVER ? Number(process.env.COVER) : null, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000, demo: !!process.env.DEMO, recorded: STORY === "bus" && !process.env.DEMO && !!process.env.RECORD },
+  { scenes: SCENES, words: WORDS[STORY_LANG], stills: process.env.STILLS?.includes(",") ? process.env.STILLS.split(",").map(Number) : !!process.env.STILLS, cover: process.env.COVER ? Number(process.env.COVER) : null, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000, demo: !!process.env.DEMO, recorded: SONG && !process.env.DEMO && !!process.env.RECORD },
 );
 if (process.env.DEMO) {
   // only the song, for the singing model: two channels of 32 bit floats, one after the other
-  writeFileSync(join(WORK, `demo-${STORY_LANG}.f32`), Buffer.from(result.data, "base64"));
+  writeFileSync(join(WORK, `demo-${STORY}-${STORY_LANG}.f32`), Buffer.from(result.data, "base64"));
+  writeFileSync(join(WORK, `demo-${STORY}-${STORY_LANG}.json`), JSON.stringify(songBrief(STORY, STORY_LANG), null, 1));
   await browser.close();
   process.exit();
 }
