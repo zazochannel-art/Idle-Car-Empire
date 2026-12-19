@@ -198,7 +198,7 @@ const QUIZ_WORDS = {
 };
 const quizScenes = (lang, rounds = Q, w = QUIZ_WORDS[lang], introEmoji = "🧠") => {
   return [
-    { mode: "intro", emoji: introEmoji, sub: w.sub, big: w.big, bigEn: w.big, say: w.hook, en: w.hook, sfx: "boom", min: 2.4 },
+    { mode: "intro", hue: rounds[0].hue, emoji: introEmoji, sub: w.sub, big: w.big, bigEn: w.big, say: w.hook, en: w.hook, sfx: "boom", min: 2.4 },
     ...rounds.flatMap((q, i) => {
       const c = q[lang];
       const base = { round: i + 1 + " / 3", emoji: q.emoji, flag: q.flag, q: c.q, opts: c.opts, answer: q.answer, hue: q.hue, think: w.think };
@@ -207,7 +207,7 @@ const quizScenes = (lang, rounds = Q, w = QUIZ_WORDS[lang], introEmoji = "🧠")
         { ...base, mode: "reveal", fact: c.fact, say: c.tell, en: c.tell, tail: i === 2 ? 0.4 : 0.3, sfx: "fanfare" },
       ];
     }),
-    { mode: "outro", emoji: "👇", button: w.button, big: w.end, bigEn: w.end, say: w.endSay, en: w.endSay, tail: 0.6, sfx: "ding", loop: true },
+    { mode: "outro", hue: rounds[2].hue, emoji: "👇", button: w.button, big: w.end, bigEn: w.end, say: w.endSay, en: w.endSay, tail: 0.6, sfx: "ding", loop: true },
   ].map((s) => ({ art: "quiz", clean: true, ...s }));
 };
 STORIES.quiz = quizScenes(STORY_LANG);
@@ -235,6 +235,54 @@ const FLAG_WORDS = {
   ru: { ...QUIZ_WORDS.ru, sub: "3 ФЛАГА", big: ["УГАДАЙ", "ФЛАГ!"], hook: "Угадай флаг. Сможешь все три?" },
 };
 STORIES.flags = quizScenes(STORY_LANG, FLAGS, FLAG_WORDS[STORY_LANG], "🌍");
+
+// two harder rounds: the world (STORY=hard) and nature (STORY=wild)
+const HOT = [["#a3341f", "#2b0a12"], ["#8a5a12", "#24110a"], ["#5b2aa8", "#160a33"]];
+const JUNGLE = [["#0b6f8f", "#04182c"], ["#2f7d3a", "#08200f"], ["#a86a1c", "#2c1407"]];
+const HARD = [
+  {
+    emoji: "🕐", hue: HOT[0], answer: 2,
+    en: { q: ["WHICH COUNTRY HAS", "THE MOST", "TIME ZONES?"], opts: ["RUSSIA", "USA", "FRANCE"], fact: ["FRANCE: 12!", "ITS TERRITORIES SPAN", "THE GLOBE. RUSSIA HAS 11"], ask: "Question one. Which country has the most time zones?", tell: "France! Twelve, thanks to its territories around the world. Russia has eleven." },
+    ru: { q: ["У КАКОЙ СТРАНЫ", "БОЛЬШЕ ВСЕГО", "ЧАСОВЫХ ПОЯСОВ?"], opts: ["РОССИЯ", "США", "ФРАНЦИЯ"], fact: ["ФРАНЦИЯ: 12!", "ЕЁ ТЕРРИТОРИИ ПО ВСЕМУ", "МИРУ. У РОССИИ 11"], ask: "Вопрос первый. У какой страны больше всего часовых поясов?", tell: "Франция! Двенадцать: её территории по всему миру. У России одиннадцать." },
+  },
+  {
+    emoji: "⏳", hue: HOT[1], answer: 0,
+    en: { q: ["WHICH OF THESE", "IS THE OLDEST?"], opts: ["OXFORD UNIVERSITY", "MACHU PICCHU", "THE AZTEC CAPITAL"], fact: ["OXFORD!", "TEACHING SINCE 1096,", "200+ YEARS EARLIER"], ask: "Question two. Which of these is the oldest?", tell: "Oxford! They were teaching there more than two hundred years before the Aztec capital." },
+    ru: { q: ["ЧТО ИЗ ЭТОГО", "САМОЕ СТАРОЕ?"], opts: ["ОКСФОРД", "МАЧУ-ПИКЧУ", "СТОЛИЦА АЦТЕКОВ"], fact: ["ОКСФОРД!", "ТАМ УЧАТ С 1096 ГОДА,", "НА 200+ ЛЕТ РАНЬШЕ"], ask: "Вопрос второй. Что из этого самое старое?", tell: "Оксфорд! Он на двести с лишним лет старше столицы ацтеков." },
+  },
+  {
+    emoji: "🌍", hue: HOT[2], answer: 1,
+    en: { q: ["WHICH PLANET IS", "CLOSEST TO EARTH", "ON AVERAGE?"], opts: ["VENUS", "MERCURY", "MARS"], fact: ["MERCURY!", "VENUS COMES CLOSER, BUT", "SPENDS LONG FAR AWAY"], ask: "Last one. Which planet is closest to Earth, on average?", tell: "Mercury! Venus comes closer, but then it spends a long time far away." },
+    ru: { q: ["КАКАЯ ПЛАНЕТА", "В СРЕДНЕМ БЛИЖЕ", "ВСЕГО К ЗЕМЛЕ?"], opts: ["ВЕНЕРА", "МЕРКУРИЙ", "МАРС"], fact: ["МЕРКУРИЙ!", "ВЕНЕРА ПОДХОДИТ БЛИЖЕ,", "НО ДОЛГО БЫВАЕТ ДАЛЕКО"], ask: "Последний вопрос. Какая планета в среднем ближе всего к Земле?", tell: "Меркурий! Венера подходит ближе, но потом долго остаётся далеко." },
+  },
+];
+const WILD = [
+  {
+    emoji: "🦈", hue: JUNGLE[0], answer: 0,
+    en: { q: ["HOW MANY BONES", "DOES A SHARK", "HAVE?"], opts: ["ZERO", "ABOUT 200", "ABOUT 1,000"], fact: ["ZERO!", "ITS SKELETON IS CARTILAGE,", "LIKE YOUR EARS"], ask: "Question one. How many bones does a shark have?", tell: "Zero! Its whole skeleton is cartilage, like your ears." },
+    ru: { q: ["СКОЛЬКО КОСТЕЙ", "У АКУЛЫ?"], opts: ["НИ ОДНОЙ", "ОКОЛО 200", "ОКОЛО 1000"], fact: ["НИ ОДНОЙ!", "СКЕЛЕТ ИЗ ХРЯЩА,", "КАК ТВОИ УШИ"], ask: "Вопрос первый. Сколько костей у акулы?", tell: "Ни одной! Весь скелет из хряща, как твои уши." },
+  },
+  {
+    emoji: "🧊", hue: JUNGLE[1], answer: 1,
+    en: { q: ["WHICH ANIMAL", "POOPS CUBES?"], opts: ["KOALA", "WOMBAT", "PLATYPUS"], fact: ["THE WOMBAT!", "REAL LITTLE CUBES,", "UP TO 100 A DAY"], ask: "Question two. Which animal poops cubes?", tell: "The wombat! Real little cubes, up to a hundred a day." },
+    ru: { q: ["КТО КАКАЕТ", "КУБИКАМИ?"], opts: ["КОАЛА", "ВОМБАТ", "УТКОНОС"], fact: ["ВОМБАТ!", "НАСТОЯЩИЕ КУБИКИ,", "ДО 100 В ДЕНЬ"], ask: "Вопрос второй. Какое животное какает кубиками?", tell: "Вомбат! Настоящие кубики, до ста штук в день." },
+  },
+  {
+    emoji: "🏜️", hue: JUNGLE[2], answer: 2,
+    en: { q: ["WHAT IS THE", "LARGEST DESERT", "ON EARTH?"], opts: ["SAHARA", "GOBI", "ANTARCTICA"], fact: ["ANTARCTICA!", "A DESERT MEANS ALMOST", "NO RAIN OR SNOW, NOT HEAT"], ask: "Last one. What is the largest desert on Earth?", tell: "Antarctica! A desert is about how little rain or snow falls, not about heat." },
+    ru: { q: ["КАКАЯ ПУСТЫНЯ", "САМАЯ БОЛЬШАЯ", "НА ЗЕМЛЕ?"], opts: ["САХАРА", "ГОБИ", "АНТАРКТИДА"], fact: ["АНТАРКТИДА!", "В ПУСТЫНЕ МАЛО ОСАДКОВ,", "А ЖАРА НЕ ОБЯЗАТЕЛЬНА"], ask: "Последний вопрос. Какая пустыня самая большая на Земле?", tell: "Антарктида! В пустыне мало осадков, а жара не обязательна." },
+  },
+];
+const HARD_WORDS = {
+  en: { ...QUIZ_WORDS.en, sub: "HARD MODE", big: ["YOU WON'T", "GET ALL 3!"], hook: "Hard mode. I bet you won't get all three." },
+  ru: { ...QUIZ_WORDS.ru, sub: "СЛОЖНЫЙ УРОВЕНЬ", big: ["3 ИЗ 3?", "СПОРИМ, НЕТ!"], hook: "Сложный уровень. Спорим, не ответишь на все три?" },
+};
+const WILD_WORDS = {
+  en: { ...QUIZ_WORDS.en, sub: "HARD MODE: NATURE", big: ["ONLY EXPERTS", "GET 3 OUT OF 3"], hook: "Nature quiz, hard mode. Can you get all three?" },
+  ru: { ...QUIZ_WORDS.ru, sub: "ПРИРОДА: СЛОЖНО", big: ["3 ИЗ 3?", "ТОЛЬКО ЗНАТОКИ"], hook: "Природа, сложный уровень. Ответишь на все три?" },
+};
+STORIES.hard = quizScenes(STORY_LANG, HARD, HARD_WORDS[STORY_LANG], "🔥");
+STORIES.wild = quizScenes(STORY_LANG, WILD, WILD_WORDS[STORY_LANG], "🤯");
 
 // a date, and a factory that will not wait
 STORIES.date = [
