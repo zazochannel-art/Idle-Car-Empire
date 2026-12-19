@@ -1,8 +1,9 @@
-"""Lets ACE-Step 1.5 (see story-sing.py) play the film music of scripts/story-tale.js, a cue for each part.
+"""Lets ACE-Step 1.5 (see story-sing.py) play the film music of scripts/story-tale.js and story-nova.js, a cue for each part.
 
   python_embedded/python.exe scripts/story-score.py <ace-step folder> <out folder> [seeds] [cues]
 
-story-tale.js reads e2e-results/story/score-<cue>.wav: copy the chosen takes there.
+story-tale.js reads e2e-results/story/score-<cue>.wav, story-nova.js reads e2e-results/story/film-score/<cue>.wav:
+copy the chosen takes there.
 """
 
 import sys
@@ -24,6 +25,17 @@ CUES = {
     "storm": (126, "Stormy sea at night, urgent low strings, rolling timpani, dramatic brass swells, danger, building tension, " + FILM),
     "hush": (72, "Very quiet and tender, solo music box and soft felt piano, a tiny spark of hope, sparse, intimate, " + FILM),
     "glow": (96, "Triumphant heartwarming finale, soaring strings and french horns, sparkling glockenspiel, harp glissando, wonder and joy, big emotional melody, " + FILM),
+    # "Finn and the Fallen Star"
+    "home": (92, "Playful cozy night by the sea, pizzicato strings, bassoon and clarinet, glockenspiel, light waltz feeling, curious and funny, " + FILM, 80),
+    "star": (70, "Tender mysterious wonder, celesta and harp, soft high strings, shy little melody, magical, " + FILM, 80),
+    "sail": (100, "Gentle sea adventure, flowing harp and strings, warm french horn melody, hopeful journey at night, " + FILM, 70),
+    "whale": (80, "Big friendly giant, tuba and bassoon, low warm strings, slow and humorous, deep sea wonder, " + FILM, 70),
+    "rise": (132, "Soaring flight into the sky, fast strings, bright brass, harp glissando, exciting and joyful, " + FILM, 50),
+    "cloud": (76, "Soft bittersweet and funny, solo clarinet, muted strings, felt piano, lonely then warm, " + FILM, 80),
+    "moon": (66, "Majestic peaceful moonlight, slow lush strings, harp, celesta, distant french horn, awe, " + FILM, 80),
+    "race": (140, "Urgent race against time, driving strings, timpani, rising brass, heroic and bright, " + FILM, 50),
+    "road": (88, "Emotional build up from a quiet piano to a full triumphant orchestra, soaring strings and horns, hope, " + FILM, 110),
+    "night": (74, "Warm peaceful ending, music box lullaby, soft strings, harp, tender goodnight, " + FILM, 70),
 }
 cues = sys.argv[4].split(",") if len(sys.argv) > 4 else list(CUES)
 out.mkdir(parents=True, exist_ok=True)
@@ -32,7 +44,7 @@ status, ok = dit.initialize_service(project_root=str(root), config_path="acestep
 if not ok:
     sys.exit(str(status))
 for cue in cues:
-    bpm, caption = CUES[cue]
+    bpm, caption, duration = (*CUES[cue], 36)[:3]
     for seed in seeds:
         r = generate_music(
             dit,
@@ -44,7 +56,7 @@ for cue in cues:
                 bpm=bpm,
                 keyscale="D minor" if cue == "storm" else "F major",
                 timesignature="4",
-                duration=36,
+                duration=duration,
                 inference_steps=8,
                 shift=3.0,
                 thinking=False,
