@@ -3,9 +3,10 @@
 // so a slow computer only takes longer.
 //   STORY_LANG=en|ru node scripts/story-film.mjs    writes e2e-results/story/finn-fallen-star-<lang>.mp4
 //   STILLS=1 ...        only test frames, one per shot (STILLS=0.2 is early in the shot), 24 on a page
+//   BIG=1 ...           with STILLS: four big frames on a page
 //   SHOTS=a,b ...       with STILLS: only these shots (names in story-nova-lines.mjs)
 //   SECONDS=8           only the beginning
-//   SMALL=1             a 960x540 copy under 20 MB, to send around (-small.mp4)
+//   (each film is also written as a 960x540 copy under 20 MB, to send around: -small.mp4)
 //   VIDEO_BPS=3000000   bits per second of the picture
 // CHROMIUM_PATH: a Chrome or Edge on this machine. The voices: see TTS in story-video.mjs; the music:
 // story-score.py, the chosen takes as e2e-results/story/film-score/<cue>.wav.
@@ -23,7 +24,7 @@ const OUT = join(ROOT, "e2e-results", "story");
 const SPOKEN = join(OUT, "film-spoken");
 const TTS = join(ROOT, "e2e-results", "tts");
 const LANG = process.env.STORY_LANG === "en" ? "en" : "ru";
-const SMALL = !!process.env.SMALL;
+
 const FPS = 30;
 
 /** Every line is spoken once and kept, so that each run has the same timing. */
@@ -63,7 +64,7 @@ await page.route("https://story.test/**", (route) => {
 page.on("pageerror", (e) => console.log("page error: " + e.message));
 page.on("console", (m) => m.type() === "log" && console.log(m.text()));
 
-const packets = { video: [], audio: [] };
+const packets = { video: [], audio: [], smallVideo: [], smallAudio: [] };
 const config = {};
 await page.exposeFunction("keep", (kind, sizes, keys, base64, description) => {
   const data = Buffer.from(base64, "base64");
@@ -84,7 +85,7 @@ await page.goto("https://story.test/");
 await page.addScriptTag({ content: world.outputFiles[0].text });
 
 const seconds = await page.evaluate(
-  async ({ lines, files, words, stills, shots, fps, bitrate, only, small }) => {
+  async ({ lines, files, words, stills, shots, fps, bitrate, only, big }) => {
     const W = 1920;
     const H = 1080;
     const RATE = 48_000;
@@ -135,19 +136,20 @@ const seconds = await page.evaluate(
     const film = window.World.make(W, H, timeline, words);
     if (stills) {
       const some = timeline.filter((s) => !shots || shots.includes(s.id));
-      for (let p = 0; p < some.length; p += 24) {
+      const [across, page, wide, tall] = big ? [2, 4, 960, 540] : [4, 24, 480, 270];
+      for (let p = 0; p < some.length; p += page) {
         const sheet = document.createElement("canvas");
-        const on = some.slice(p, p + 24);
-        sheet.width = 4 * 480;
-        sheet.height = Math.ceil(on.length / 4) * 270;
+        const on = some.slice(p, p + page);
+        sheet.width = across * wide;
+        sheet.height = Math.ceil(on.length / across) * tall;
         const c = sheet.getContext("2d");
         on.forEach((s, i) => {
-          const x = (i % 4) * 480;
-          const y = Math.floor(i / 4) * 270;
-          c.drawImage(film.render(s.start + s.seconds * stills), x, y, 480, 270);
+          const x = (i % across) * wide;
+          const y = Math.floor(i / across) * tall;
+          c.drawImage(film.render(s.start + s.seconds * stills), x, y, wide, tall);
           c.font = "16px sans-serif";
           c.fillStyle = "#fff";
-          c.fillText(`${s.id} ${s.start.toFixed(0)}s`, x + 6, y + 264);
+          c.fillText(`${s.id} ${s.start.toFixed(0)}s`, x + 6, y + tall - 6);
         });
         await window.sheet(await base64(await new Promise((r) => sheet.toBlob(r, "image/png"))));
       }
@@ -193,50 +195,61 @@ const seconds = await page.evaluate(
     };
     let failed = null;
     const error = (e) => (failed = e);
-    const heard = bin("audio");
-    const ears = new AudioEncoder({ output: heard.output, error });
-    ears.configure({ codec: "mp4a.40.2", sampleRate: RATE, numberOfChannels: 2, bitrate: small ? 96_000 : 160_000 });
-    for (let at = 0; at < sound.length; at += RATE) {
-      const n = Math.min(RATE, sound.length - at);
-      const data = new Float32Array(n * 2);
-      sides.forEach((d, side) => data.set(d.subarray(at, at + n).map((v) => v * down), side * n));
-      const piece = new AudioData({ format: "f32-planar", sampleRate: RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((at / RATE) * 1e6), data });
-      ears.encode(piece);
-      piece.close();
+    for (const [name, rate] of [["audio", 160_000], ["smallAudio", 96_000]]) {
+      const heard = bin(name);
+      const ears = new AudioEncoder({ output: heard.output, error });
+      ears.configure({ codec: "mp4a.40.2", sampleRate: RATE, numberOfChannels: 2, bitrate: rate });
+      for (let at = 0; at < sound.length; at += RATE) {
+        const n = Math.min(RATE, sound.length - at);
+        const data = new Float32Array(n * 2);
+        sides.forEach((d, side) => data.set(d.subarray(at, at + n).map((v) => v * down), side * n));
+        const piece = new AudioData({ format: "f32-planar", sampleRate: RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((at / RATE) * 1e6), data });
+        ears.encode(piece);
+        piece.close();
+      }
+      await ears.flush();
+      await heard.flush();
     }
-    await ears.flush();
-    await heard.flush();
 
     // ---- the pictures
-    const seen = bin("video");
-    const eyes = new VideoEncoder({ output: seen.output, error });
-    const copy = small ? new OffscreenCanvas(W / 2, H / 2) : null;
-    const shrink = copy?.getContext("2d");
-    if (shrink) shrink.imageSmoothingQuality = "high";
-    eyes.configure({ codec: "avc1.640028", width: copy?.width ?? W, height: copy?.height ?? H, bitrate, framerate: fps, latencyMode: "quality", avc: { format: "avc" } });
+    const copy = new OffscreenCanvas(W / 2, H / 2);
+    const shrink = copy.getContext("2d");
+    shrink.imageSmoothingQuality = "high";
+    const sizes = [["video", W, H, bitrate], ["smallVideo", W / 2, H / 2, 350_000]].map(([name, width, height, rate]) => {
+      const seen = bin(name);
+      const eyes = new VideoEncoder({ output: seen.output, error });
+      eyes.configure({ codec: "avc1.640028", width, height, bitrate: rate, framerate: fps, latencyMode: "quality", avc: { format: "avc" } });
+      return { seen, eyes };
+    });
     const frames = Math.floor(length * fps);
     for (let f = 0; f < frames; f++) {
       const picture = film.render(f / fps);
-      shrink?.drawImage(picture, 0, 0, copy.width, copy.height);
-      const frame = new VideoFrame(copy ?? picture, { timestamp: Math.round((f / fps) * 1e6), duration: Math.round(1e6 / fps) });
-      eyes.encode(frame, { keyFrame: f % (fps * 2) === 0 });
-      frame.close();
-      while (eyes.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 4));
-      if (f % 60 === 59) await seen.flush();
+      shrink.drawImage(picture, 0, 0, copy.width, copy.height);
+      for (const [i, { eyes }] of sizes.entries()) {
+        const frame = new VideoFrame(i ? copy : picture, { timestamp: Math.round((f / fps) * 1e6), duration: Math.round(1e6 / fps) });
+        eyes.encode(frame, { keyFrame: f % (fps * 2) === 0 });
+        frame.close();
+      }
+      while (sizes.some(({ eyes }) => eyes.encodeQueueSize > 6)) await new Promise((r) => setTimeout(r, 4));
+      if (f % 60 === 59) for (const { seen } of sizes) await seen.flush();
       if (f % 1800 === 1799) console.log(`drawn ${(f + 1) / fps} s of ${total.toFixed(0)}`);
       if (failed) throw failed;
     }
-    await eyes.flush();
-    await seen.flush();
+    for (const { eyes, seen } of sizes) {
+      await eyes.flush();
+      await seen.flush();
+    }
     if (failed) throw failed;
     return length;
   },
-  { lines: LINES.map(({ id, by, tail, min }) => ({ id, by, tail, min })), files, words: WORDS[LANG], stills: Number(process.env.STILLS) === 1 ? 0.8 : Number(process.env.STILLS) || 0, shots: process.env.SHOTS?.split(",") ?? null, fps: FPS, bitrate: Number(process.env.VIDEO_BPS) || (SMALL ? 350_000 : 3_000_000), small: SMALL, only: Number(process.env.SECONDS) || 0 },
+  { lines: LINES.map(({ id, by, tail, min }) => ({ id, by, tail, min })), files, words: WORDS[LANG], stills: Number(process.env.STILLS) === 1 ? 0.8 : Number(process.env.STILLS) || 0, shots: process.env.SHOTS?.split(",") ?? null, fps: FPS, bitrate: Number(process.env.VIDEO_BPS) || 3_000_000, big: !!process.env.BIG, only: Number(process.env.SECONDS) || 0 },
 );
 await browser.close();
 if (sheets.length) console.log(sheets.join("\n"));
 else {
-  const file = join(OUT, `finn-fallen-star-${LANG}${process.env.SECONDS ? "-start" : ""}${SMALL ? "-small" : ""}.mp4`);
-  writeFileSync(file, mp4({ width: SMALL ? 960 : 1920, height: SMALL ? 540 : 1080, fps: FPS, config: config.video, packets: packets.video }, { rate: 48_000, channels: 2, config: config.audio, packets: packets.audio }));
-  console.log(`${file} written, ${seconds.toFixed(1)} s`);
+  for (const [tag, width, height, video, audio] of [["", 1920, 1080, "video", "audio"], ["-small", 960, 540, "smallVideo", "smallAudio"]]) {
+    const file = join(OUT, `finn-fallen-star-${LANG}${process.env.SECONDS ? "-start" : ""}${tag}.mp4`);
+    writeFileSync(file, mp4({ width, height, fps: FPS, config: config[video], packets: packets[video] }, { rate: 48_000, channels: 2, config: config[audio], packets: packets[audio] }));
+    console.log(`${file} written, ${seconds.toFixed(1)} s`);
+  }
 }

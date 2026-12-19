@@ -3,7 +3,9 @@
 // the time it is given.
 import * as THREE from "three";
 import { clamp, ease, hash, kit, lerp, spring, TAU } from "./story-kit.js";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { cast, GROUND } from "./story-cast.js";
+import { blush, bumps, dress, hairOf, lens, lump, puffs, real, realFace, surroundings, tuft } from "./story-real.js";
 
 export { load, score } from "./story-nova-score.js";
 
@@ -154,14 +156,18 @@ const SHOTS = {
 
 export function make(W, H, timeline, words) {
   for (const s of timeline) if (!SHOTS[s.id]) throw new Error("no shot " + s.id);
-  const K = kit(W, H, { fog: ["#27317e", 34, 100], glow: ["#8fa8ff", "#25306a", 1] });
-  const { renderer, scene, camera, out, g, picture, gloss, mesh, ball, tube, pill, group, write, widthOf } = K;
+  const K = kit(W, H, { fog: ["#27317e", 34, 100], glow: ["#a9b8dc", "#232c44", 1] });
+  const { renderer, scene, camera, out, g, picture, mesh, ball, tube, group, write, widthOf } = K;
   const hemi = scene.children.find((c) => c.isHemisphereLight);
   const moonlight = scene.children.find((c) => c.isDirectionalLight);
   moonlight.color.set("#b9ccff");
   scene.add(moonlight.target);
-  const { halo, glowing, sea, wave, faceOf, body, bulb, lampGlow, lampLight, warm, setFinn, hands, beamLook, beams, smoke, boat, setBoat, boatLamp, fly, flyBody, tailLook, setFly, wings, flyGlow, flyLight } = cast(K);
+  const { halo, glowing, orb, brass, tick, sea, wave, body, bulb, lampGlow, lampLight, warm, setFinn, hands, beamLook, beams, smoke, boat, setBoat, boatLamp, fly, flyBody, tailLook, setFly, wings, flyGlow, flyLight } = cast(K);
   smoke.forEach((p) => (p.visible = false));
+  const night = surroundings(renderer, { top: "#0a1430", middle: "#3a4f80", low: "#081322", moon: 26, lamp: 9 });
+  const morning = surroundings(renderer, { top: "#3a4a80", middle: "#f0b09a", low: "#1c2a44", moon: 10, lamp: 14 });
+  renderer.toneMappingExposure = 1.22;
+  const shoot = lens(renderer, scene, camera, W, H);
   const water = sea.geometry.attributes.position;
   const flat = water.array.slice();
   const tone = new THREE.Color();
@@ -180,13 +186,17 @@ export function make(W, H, timeline, words) {
   const between = (i) => mixed(tips[i % 10], tips[(i + 1) % 10], 0.5);
   outline.moveTo(...between(9));
   tips.forEach((p, i) => outline.quadraticCurveTo(...p, ...between(i)));
-  const gold = new THREE.MeshPhysicalMaterial({ color: "#ffd23f", emissive: "#ff9d1c", roughness: 0.35, clearcoat: 0.6 });
-  const shape = new THREE.ExtrudeGeometry(outline, { depth: 0.16, bevelSize: 0.1, bevelThickness: 0.12, bevelSegments: 6, curveSegments: 14 });
-  shape.translate(0, 0, -0.08);
-  mesh(novaBody, shape, gold);
+  const gold = real("star", "#f3b52e", { emissive: "#ff9d1c", roughness: 0.42, clearcoat: 0.45, clearcoatRoughness: 0.35, bump: 0.02, other: "#d06a14", sheen: 0.5, sheenColor: new THREE.Color("#ffe9a8") });
+  const shape = new THREE.ExtrudeGeometry(outline, { depth: 0.1, bevelSize: 0.15, bevelThickness: 0.17, bevelSegments: 12, curveSegments: 20 });
+  shape.translate(0, 0, -0.05);
+  for (const name of ["uv", "normal"]) shape.deleteAttribute(name);
+  const solid = mergeVertices(shape, 1e-4);
+  solid.computeVertexNormals();
+  mesh(novaBody, solid, gold);
   const novaFace = group(novaBody, 0, 0.05, 0);
-  const setNova = faceOf(novaFace, { size: 0.15, gap: 0.18, mouthY: -0.26, eyeZ: 0.19, mouthZ: 0.22, iris: "#7a4dd8", brow: "#b8701a" });
-  for (const d of [-1, 1]) ball(novaFace, 0.075, 0.05, 0.03, "#ff8fa0", d * 0.33, -0.16, 0.2);
+  const setNova = realFace(novaFace, { size: 0.15, gap: 0.18, mouthY: -0.26, eyeZ: 0.185, mouthZ: 0.222, iris: "#6a48b8", brow: "#8a4a12", lid: gold, lips: real("star", "#c9662e", { bump: 0.01, other: "#a8441c", roughness: 0.35, clearcoat: 0.5 }) });
+  for (const d of [-1, 1]) ball(novaFace, 0.1, 0.07, 0.03, blush("#e0563c", 0.55), d * 0.33, -0.16, 0.205);
+  dress(novaBody);
   const novaGlow = glowing(nova, "#ffd56a", 0, 0, -0.1);
   const novaLight = new THREE.PointLight("#ffdc8a", 0, 13, 1.5);
   novaLight.position.set(0, 0.2, 1.1);
@@ -199,36 +209,90 @@ export function make(W, H, timeline, words) {
   const crab = group(scene);
   const crabBody = group(crab);
   crabBody.scale.setScalar(1.15);
-  const red = "#ff5436";
-  ball(crabBody, 0.62, 0.42, 0.46, red, 0, 0, 0);
-  ball(crabBody, 0.5, 0.26, 0.4, "#ffc9a3", 0, -0.18, 0.1);
+  const red = real("shell", "#b5391c", { roughness: 0.4, bump: 0.016, other: "#6e1a14", clearcoat: 0.5, clearcoatRoughness: 0.3 });
+  const belly = real("shell", "#e2b98f", { roughness: 0.55, bump: 0.01, other: "#b5764c" });
+  const tipLook = real("shell", "#3a2320", { roughness: 0.3, bump: 0.006, clearcoat: 0.7 });
+  orb(crabBody, 0.62, 0.42, 0.46, red, 0, 0, 0);
+  orb(crabBody, 0.52, 0.27, 0.41, belly, 0, -0.18, 0.08);
+  // thorns along the edge of the shell
+  for (let n = 0; n < 15; n++) {
+    const a = -1.25 + (n / 14) * 2.5;
+    const thorn = mesh(crabBody, new THREE.ConeGeometry(0.032, 0.1, 10), red, Math.sin(a) * 0.61, 0.13 + 0.03 * hash(n), Math.cos(a) * 0.42);
+    thorn.rotation.set(Math.cos(a) * 1.2, 0, -Math.sin(a) * 1.2);
+  }
+  for (let n = 0; n < 26; n++) {
+    const a = hash(n + 3) * TAU;
+    const r = Math.sqrt(hash(n + 9)) * 0.8;
+    const size = 0.016 + hash(n + 5) * 0.02;
+    ball(crabBody, size, size * 0.7, size, red, Math.cos(a) * r * 0.62, 0.42 * Math.sqrt(1 - r * r) + 0.004, Math.sin(a) * r * 0.46);
+  }
+  const limb = (parent, points, radii, material) => {
+    const path = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+    const geometry = new THREE.TubeGeometry(path, 36, 1, 14);
+    const at = geometry.attributes.position;
+    const middle = new THREE.Vector3();
+    for (let i = 0; i < at.count; i++) {
+      const k = Math.floor(i / 15) / 36;
+      path.getPointAt(k, middle);
+      const n = Math.min(radii.length - 2, Math.floor(k * (radii.length - 1)));
+      const r = lerp(radii[n], radii[n + 1], k * (radii.length - 1) - n);
+      at.setXYZ(i, middle.x + (at.getX(i) - middle.x) * r, middle.y + (at.getY(i) - middle.y) * r, middle.z + (at.getZ(i) - middle.z) * r);
+    }
+    geometry.computeVertexNormals();
+    return mesh(parent, geometry, material);
+  };
   for (const d of [-1, 1]) {
-    tube(crabBody, 0.05, 0.3, red, d * 0.2, 0.44, 0.12);
-    ball(crabBody, 0.155, 0.155, 0.13, red, d * 0.2, 0.66, 0.06);
-    for (const n of [0, 1, 2]) {
-      const leg = pill(crabBody, 0.055, 0.34, red, d * (0.55 + n * 0.02), -0.3, 0.2 - n * 0.22);
-      leg.rotation.z = d * 0.7;
+    tube(crabBody, 0.055, 0.34, red, d * 0.2, 0.44, 0.1, 0.045);
+    orb(crabBody, 0.155, 0.155, 0.13, red, d * 0.2, 0.66, 0.06);
+    for (const n of [0, 1, 2, 3]) {
+      const z = 0.24 - n * 0.17;
+      limb(crabBody, [[d * 0.45, -0.1, z], [d * 0.72, 0.06, z * 1.2], [d * 0.9, -0.1, z * 1.35], [d * 1.0, -0.42, z * 1.45]], [0.075, 0.06, 0.045, 0.07, 0.05, 0.035, 0.045, 0.012], red);
     }
   }
-  const setCrab = faceOf(group(crabBody, 0, 0.66, 0.1), { size: 0.16, gap: 0.2, mouthY: -0.62, eyeZ: 0.06, mouthZ: 0.37, iris: "#3a9a5c", brow: "#8a2412", lip: 0.2 });
+  const setCrab = realFace(group(crabBody, 0, 0.66, 0.1), { size: 0.16, gap: 0.2, mouthY: -0.62, eyeZ: 0.06, mouthZ: 0.38, iris: "#4c8f52", brow: "#3c1710", lid: red, lips: real("shell", "#7e2416", { roughness: 0.35, bump: 0.006, other: "#4a1210", clearcoat: 0.5 }), bend: 0.6, lip: 0.2 });
   const claws = [-1, 1].map((d) => {
     const arm = group(crabBody, d * 0.58, 0.02, 0.15);
-    pill(arm, 0.07, 0.25, red, d * 0.14, 0.08, 0).rotation.z = -d * 0.9;
+    limb(arm, [[0, 0, 0], [d * 0.16, 0, 0.04], [d * 0.28, 0.08, 0.06], [d * 0.34, 0.2, 0.05]], [0.09, 0.085, 0.06, 0.085, 0.07], red);
     const claw = group(arm, d * 0.34, 0.26, 0.05);
-    ball(claw, 0.2, 0.2, 0.15, red, 0, 0, 0);
-    for (const n of [-1, 1]) ball(claw, 0.085, 0.2, 0.1, red, n * 0.11, 0.22, 0).rotation.z = -n * 0.35;
+    mesh(claw, lump(0.21, 0.2, 0.14, 0.05, 2, d + 4), red);
+    for (const n of [-1, 1]) {
+      const long = n === d ? 1 : 0.86;
+      limb(claw, [[n * 0.09, 0.06, 0], [n * 0.17, 0.22 * long, 0], [n * 0.13, 0.36 * long, 0.01], [n * 0.02, 0.46 * long, 0.02]], [0.11, 0.1, 0.075, 0.05, 0.012], red);
+      ball(claw, 0.03, 0.05, 0.03, tipLook, n * 0.03, 0.445 * long, 0.02);
+      for (let k = 0; k < 4; k++) ball(claw, 0.022, 0.016, 0.02, belly, n * (0.085 - 0.004 * k), (0.2 + k * 0.05) * long, 0.02);
+    }
     return arm;
   });
+  // the nightcap: knitted, and it hangs over
   const cap = group(crabBody, 0.02, 0.87, 0.02);
-  const cloth = gloss("#4d6be0");
-  mesh(cap, new THREE.ConeGeometry(0.3, 0.62, 28), cloth, 0, 0.26, 0).rotation.z = -0.35;
-  mesh(cap, new THREE.TorusGeometry(0.28, 0.075, 12, 30), "#ffffff", 0, -0.02, 0).rotation.x = Math.PI / 2;
-  ball(cap, 0.1, 0.1, 0.1, "#ffffff", 0.13, 0.6, 0);
+  const wool = (color) => real("cloth", color, { roughness: 1, bump: 0.02, scale: 1.4, sheen: 0.7, sheenColor: new THREE.Color("#c8d4ff") });
+  const sock = new THREE.ConeGeometry(0.3, 0.78, 48, 30);
+  const fold = sock.attributes.position;
+  for (let i = 0; i < fold.count; i++) {
+    const up = fold.getY(i) / 0.78 + 0.5;
+    const over = Math.max(0, up - 0.35);
+    const ripple = 1 + 0.07 * Math.sin(up * 26) * up;
+    fold.setXYZ(i, fold.getX(i) * ripple + over * over * 1.05, fold.getY(i) - over * over * 0.62, fold.getZ(i) * ripple);
+  }
+  sock.computeVertexNormals();
+  mesh(cap, sock, wool("#33508c"), 0, 0.34, 0);
+  mesh(cap, new THREE.TorusGeometry(0.28, 0.075, 18, 48), wool("#e6e0d2"), 0, -0.02, 0).rotation.x = Math.PI / 2;
+  const bobble = group(cap, 0.45, 0.47, 0);
+  mesh(bobble, lump(0.075, 0.075, 0.075, 0.2, 4, 2), wool("#e6e0d2"));
+  for (let n = 0; n < 14; n++) {
+    const hairs = mesh(bobble, tuft(40, 0.4, 0.014, 0, 0.1, n), hairOf("#e6e0d2"));
+    hairs.scale.setScalar(0.3);
+    hairs.rotation.set(hash(n) * TAU, hash(n + 20) * TAU, hash(n + 40) * TAU);
+  }
+  dress(crabBody);
   const bedLamp = group(crab);
-  tube(bedLamp, 0.16, 0.05, "#8a5730", 0, -0.42, 0);
-  tube(bedLamp, 0.03, 0.5, "#8a5730", 0, -0.18, 0);
-  const shade = new THREE.MeshStandardMaterial({ color: "#ffe6a0", emissive: "#ffb84a", emissiveIntensity: 1 });
-  tube(bedLamp, 0.24, 0.28, shade, 0, 0.16, 0, 0.13);
+  tube(bedLamp, 0.16, 0.05, brass, 0, -0.42, 0, 0.12);
+  tube(bedLamp, 0.026, 0.5, brass, 0, -0.18, 0);
+  for (const y of [-0.36, -0.2, 0]) ball(bedLamp, 0.045, 0.035, 0.045, brass, 0, y, 0);
+  const shade = real("cloth", "#e8cf98", { emissive: "#ffa840", emissiveIntensity: 1, roughness: 1, bump: 0.01, side: THREE.DoubleSide });
+  mesh(bedLamp, new THREE.CylinderGeometry(0.13, 0.24, 0.28, 48, 1, true), shade, 0, 0.16, 0);
+  for (const [y, r] of [[0.02, 0.24], [0.3, 0.13]]) mesh(bedLamp, new THREE.TorusGeometry(r, 0.008, 8, 48), brass, 0, y, 0).rotation.x = Math.PI / 2;
+  dress(bedLamp);
   const shadeGlow = glowing(bedLamp, "#ffcf70", 0, 0.16, 0.1);
   const shadeLight = new THREE.PointLight("#ffcf7a", 0, 7, 1.5);
   shadeLight.position.set(0.1, 0.3, 0.6);
@@ -238,56 +302,120 @@ export function make(W, H, timeline, words) {
   const whale = group(scene, -4.2, 0, 70);
   whale.rotation.y = 0.38;
   const whaleBody = group(whale);
-  const blue = "#3d6cc0";
-  ball(whaleBody, 3.4, 2.75, 5.2, blue, 0, 0, 0);
-  ball(whaleBody, 3.05, 2.1, 4.95, "#dce8ff", 0, -0.85, 0.35);
-  ball(whaleBody, 1.5, 1.2, 2.8, blue, 0, 0.35, -5);
-  const tail = group(whaleBody, 0, 0.8, -7.4);
+  const blue = real("whale", "#33597c", { roughness: 0.5, bump: 0.1, other: "#d6d8d0", clearcoat: 0.45, clearcoatRoughness: 0.34 });
+  const fins = real("leather", "#2c4f70", { roughness: 0.5, bump: 0.04, scale: 0.4, clearcoat: 0.45, clearcoatRoughness: 0.34 });
+  // one body, from the round head to the thin tail
+  const bulk = new THREE.SphereGeometry(1, 160, 110);
+  const at = bulk.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const thin = z < 0 ? 1 - 0.45 * (-z) ** 1.6 : 1;
+    at.setXYZ(i, x * 3.4 * thin, y * 2.75 * thin + (z < 0 ? 1.1 * z * z : 0), z * (z < 0 ? 8.2 : 5.2));
+  }
+  bulk.computeVertexNormals();
+  mesh(whaleBody, bulk, blue);
+  const tail = group(whaleBody, 0, 1, -7.6);
+  const fluke = (parent, long, wide, d) => {
+    const g3 = new THREE.SphereGeometry(1, 60, 30);
+    const p = g3.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const out3 = p.getX(i) * 0.5 + 0.5;
+      p.setXYZ(i, d * out3 * long, p.getY(i) * 0.2 * (1.1 - out3 * 0.8), p.getZ(i) * wide * (1 - out3 * 0.55) - out3 * out3 * long * 0.45);
+    }
+    if (d < 0) g3.index.array.reverse();
+    g3.computeVertexNormals();
+    return mesh(parent, g3, fins);
+  };
   for (const d of [-1, 1]) {
-    const fin = ball(tail, 1.7, 0.28, 0.95, blue, d * 1.3, 0.3, -0.5);
-    fin.rotation.set(0, d * 0.5, d * 0.25);
-    ball(whaleBody, 1.6, 0.22, 0.8, blue, d * 3.9, -1.1, 1.4).rotation.set(0, d * 0.4, -d * 0.45);
+    fluke(tail, 2.9, 1.1, d).rotation.z = d * 0.2;
+    const fin = fluke(whaleBody, 3.1, 0.95, d);
+    fin.position.set(d * 2.7, -0.7, 1.6);
+    fin.rotation.z = -d * 0.4;
+  }
+  // barnacles of a hundred years
+  const chalk = real("stone", "#b8b2a0", { roughness: 1, bump: 0.02, scale: 3, other: "#6e6a5c" });
+  const cup = new THREE.CylinderGeometry(0.45, 1, 0.8, 14, 3);
+  for (let n = 0; n < 46; n++) {
+    const herd = n % 4;
+    const a = [-0.95, 0.75, 1.15, -1.5][herd] + (hash(n) - 0.5) * 0.34;
+    const e = [0.62, 0.95, 0.3, 0.7][herd] + (hash(n + 50) - 0.5) * 0.3;
+    const way = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+    const place = new THREE.Vector3(way.x * 3.4, way.y * 2.75, way.z * 5.2);
+    const cone = mesh(whaleBody, cup, chalk, ...place.toArray());
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(way.x / 3.4, way.y / 2.75, way.z / 5.2).normalize());
+    cone.scale.setScalar(0.05 + hash(n + 90) * 0.1);
   }
   const whaleFace = group(whaleBody, 0, 0.55, 0);
-  const setWhale = faceOf(whaleFace, { size: 0.5, gap: 1.45, mouthY: -1.3, eyeZ: 4.5, mouthZ: 5.32, iris: "#2a4a8a", brow: "#ffffff", lip: 0.95 });
+  const setWhale = realFace(whaleFace, { size: 0.5, gap: 1.45, mouthY: -1.3, eyeZ: 4.42, mouthZ: 5.06, iris: "#5a6f8c", brow: "#e9e6dc", lid: blue, lips: real("leather", "#8d8f94", { roughness: 0.4, bump: 0.03, scale: 0.6, clearcoat: 0.6 }), bend: 0.24, lip: 0.95, bushy: 1.5 });
+  const white = hairOf("#efece2");
   for (const d of [-1, 1]) {
-    ball(whaleFace, 0.62, 0.2, 0.2, "#ffffff", d * 0.58, -0.72, 5.12).rotation.set(0, d * 0.22, -d * 0.28);
-    ball(whaleFace, 0.34, 0.2, 0.1, "#ff9fb0", d * 2.1, -0.7, 4.2).rotation.y = d * 0.5;
+    for (const layer of [0, 1, 2]) {
+      const half = mesh(whaleFace, tuft(220, 0.62, 0.007, d * 1.25, 0.75, 5 + layer * 7 + d), white, d * (0.5 - layer * 0.06), -0.82 + layer * 0.07, 5.06 + layer * 0.05);
+      half.scale.set(1.15, 1.15, 1.3);
+      half.rotation.set(0, d * 0.22, -d * 0.3);
+    }
+    ball(whaleFace, 0.46, 0.28, 0.14, blush("#c8686a", 0.35), d * 2.1, -0.7, 4.12).rotation.y = d * 0.5;
   }
-  const jet = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.75, 1, 40, 1, true), new THREE.MeshPhysicalMaterial({ color: "#bfe4ff", transparent: true, opacity: 0.6, roughness: 0.15, emissive: "#6aa8ff", emissiveIntensity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+  dress(whaleBody);
+  // falling and rising water: long streaks that run up the column
+  const streaks = document.createElement("canvas");
+  streaks.width = streaks.height = 256;
+  const wet = streaks.getContext("2d").createImageData(256, 256);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    // the same at both edges, so it can repeat
+    const [u, v] = [(x / 256) * TAU, (y / 256) * TAU];
+    const n = bumps(Math.cos(u) * 4 + 9, Math.sin(u) * 4 + 9, Math.cos(v) * 0.7 + 5) * 0.6 + bumps(Math.cos(u) * 11 + 20, Math.sin(u) * 11 + 20, Math.sin(v) * 1.1 + 5) * 0.4;
+    const foam = clamp((n - 0.36) * 3.2);
+    wet.data.set([150 + 100 * foam, 190 + 60 * foam, 215 + 38 * foam, 70 + 175 * foam], (y * 256 + x) * 4);
+  }
+  streaks.getContext("2d").putImageData(wet, 0, 0);
+  const run = new THREE.CanvasTexture(streaks);
+  run.colorSpace = THREE.SRGBColorSpace;
+  run.wrapS = run.wrapT = THREE.RepeatWrapping;
+  const jet = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.75, 1, 40, 1, true), new THREE.MeshStandardMaterial({ map: run, transparent: true, roughness: 0.3, emissive: "#5f86a8", emissiveIntensity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+  jet.renderOrder = -2;
   scene.add(jet);
-  const froth = Array.from({ length: 16 }, () => ball(scene, 1, 1, 1, new THREE.MeshStandardMaterial({ color: "#f2faff", roughness: 0.9, emissive: "#8fbcff", emissiveIntensity: 0.25 }), 0, 0, 0));
-
   // ---- the cloud nobody wanted
   const puffy = group(scene);
   const puffyBody = group(puffy);
-  const vapor = new THREE.MeshStandardMaterial({ color: "#8f9ac0", roughness: 1, emissive: "#5a6494", emissiveIntensity: 0.18 });
-  for (const [x, y, z, r] of [[-2.9, -0.1, 0, 1.3], [-1.7, 0.75, -0.2, 1.55], [0, 1.05, -0.3, 1.75], [1.7, 0.7, -0.2, 1.5], [2.9, -0.15, 0, 1.25], [-1.6, -0.75, 0.3, 1.35], [0.1, -0.95, 0.3, 1.5], [1.7, -0.75, 0.3, 1.3]]) ball(puffyBody, r * 1.1, r * 0.92, r, vapor, x, y, z);
-  ball(puffyBody, 2.1, 1.55, 1.9, vapor, 0, 0, 0.2);
+  const VAPOR = { roughness: 1, bump: 0.03, emissive: "#5a6494", emissiveIntensity: 0.3 };
+  const vapor = real("vapor", "#a3abc4", VAPOR);
+  const veil = real("vapor", "#a3abc4", { ...VAPOR, transparent: true, melt: true });
+  const PARTS = [[-2.9, -0.1, 0, 1.3], [-1.7, 0.75, -0.2, 1.55], [0, 1.05, -0.3, 1.75], [1.7, 0.7, -0.2, 1.5], [2.9, -0.15, 0, 1.25], [-1.6, -0.75, 0.3, 1.35], [0.1, -0.95, 0.3, 1.5], [1.7, -0.75, 0.3, 1.3]];
+  // only the face is solid, and it melts into hundreds of puffs
+  orb(puffyBody, 2.15, 1.6, 1.9, veil, 0, 0, 0.2).castShadow = false;
+  const EDGE = Array.from({ length: 440 }, (_, i) => {
+    const [x, y, z, r] = PARTS[i % 8];
+    const a = hash(i + 0.3) * TAU;
+    const e = Math.sqrt(hash(i + 0.65));
+    const p = [x + Math.cos(a) * r * e, y + Math.sin(a) * r * 0.85 * e, z + (hash(i + 0.7) * 1.5 - 0.5) * r * Math.sqrt(1.02 - e * e)];
+    return { p, r: 0.62 + hash(i + 0.9) * 0.6, shade: Math.min(4, Math.max(0, Math.round(1.9 + Math.sin(a) * e * 2.1 + p[1] * 0.45 + (hash(i + 0.2) - 0.5) * 0.6))) };
+  });
+  // and the two arms
+  for (let i = 0; i < 36; i++) {
+    const d = i % 2 ? 1 : -1;
+    EDGE.push({ d, p: [d * (2.5 + (hash(i + 0.4) - 0.5) * 0.8), -0.35 + (hash(i + 0.5) - 0.5) * 0.5, 1.35 + hash(i + 0.6) * 0.35], r: 0.34 + hash(i + 0.8) * 0.16, shade: 2 + (i % 3) });
+  }
   const cloudFace = group(puffyBody, 0, 0.4, 0);
-  const setCloud = faceOf(cloudFace, { size: 0.36, gap: 0.6, mouthY: -0.82, eyeZ: 1.93, mouthZ: 2.06, iris: "#5466b8", brow: "#48507c", lip: 0.42 });
+  const setCloud = realFace(cloudFace, { size: 0.36, gap: 0.6, mouthY: -0.82, eyeZ: 1.9, mouthZ: 2.08, iris: "#5a6cab", brow: "#4a4f70", lid: vapor, lips: real("vapor", "#8a6f90", { bump: 0.05, roughness: 0.7 }), bend: 0.2, lip: 0.42, bushy: 1.2 });
   const blushes = [-1, 1].map((d) => {
-    const b = ball(cloudFace, 0.28, 0.17, 0.08, new THREE.MeshStandardMaterial({ color: "#ff7f9f", transparent: true }), d * 1.12, -0.5, 1.8);
+    const b = ball(cloudFace, 0.42, 0.27, 0.1, blush("#e0527c", 1), d * 1.12, -0.5, 1.82);
     b.rotation.y = d * 0.5;
     return b;
   });
-  const arms = [-1, 1].map((d) => ball(puffyBody, 0.62, 0.45, 0.5, vapor, d * 2.5, -0.35, 1.3));
+  dress(puffyBody);
   const tear = ball(cloudFace, 0.1, 0.14, 0.08, new THREE.MeshPhysicalMaterial({ color: "#a9dcff", roughness: 0.05, emissive: "#6ab8ff", emissiveIntensity: 0.5 }), 0.75, -0.4, 2.1);
 
   // ---- the Moon
   const luna = group(scene, 2, SKY + 9, -45);
-  const pearl = new THREE.MeshStandardMaterial({ color: "#fff0c4", roughness: 0.9, emissive: "#ffdf9a", emissiveIntensity: 0.42 });
-  ball(luna, 10, 10, 10, pearl, 0, 0, 0);
-  const dent = new THREE.MeshStandardMaterial({ color: "#efd49a", roughness: 1, emissive: "#e8c078", emissiveIntensity: 0.35 });
-  for (const [x, y, r] of [[-5.4, 5, 1.5], [-3.6, 7, 0.8], [5.6, 4.4, 1.1], [6.6, -2.6, 1.4], [4.4, -6.4, 0.9], [-6.6, -3.4, 1.1]]) {
-    const z = Math.sqrt(100 - x * x - y * y) - 0.06;
-    const c = ball(luna, r, r, 0.16, dent, x, y, z);
-    c.lookAt(luna.position.x + x * 2, luna.position.y + y * 2, luna.position.z + z * 2);
-  }
+  const pearl = real("moon", "#cfc6b2", { roughness: 1, bump: 0.5, other: "#7d776c", emissive: "#ffe2ac", emissiveIntensity: 0.1 });
+  mesh(luna, new THREE.SphereGeometry(10, 200, 140), pearl);
   const lunaFace = group(luna, 0, 0.8, 0);
-  const setMoon = faceOf(lunaFace, { size: 1.15, gap: 2.2, mouthY: -3, eyeZ: 9.5, mouthZ: 9.85, iris: "#7a86d8", brow: "#c89a58", lip: 1.2 });
-  for (const d of [-1, 1]) ball(lunaFace, 0.95, 0.6, 0.2, "#ffb3a0", d * 4.1, -1.9, 8.9).rotation.y = d * 0.42;
-  const lunaGlow = glowing(scene, "#ffe9b0", 2, SKY + 9, -50);
+  const setMoon = realFace(lunaFace, { size: 1.15, gap: 2.2, mouthY: -3, eyeZ: 9.45, mouthZ: 9.85, iris: "#6f7fa8", brow: "#8f8775", lid: pearl, lips: real("moon", "#a8907c", { bump: 0.15, roughness: 0.8, other: "#7a6a5c" }), bend: 0.05, lip: 1.2, bushy: 1.1 });
+  for (const d of [-1, 1]) ball(lunaFace, 1.4, 0.9, 0.2, blush("#d07a60", 0.4), d * 4.1, -1.9, 8.95).rotation.y = d * 0.42;
+  dress(luna);
+  const lunaGlow = glowing(scene, "#e8ecff", 2, SKY + 9, -50);
+  lunaGlow.renderOrder = -2;
 
   // ---- the road of light
   const roadLook = new THREE.ShaderMaterial({
@@ -333,17 +461,28 @@ export function make(W, H, timeline, words) {
 
   // ---- clouds: a few over the sea, and a floor of them in the sky
   const FLUFF = 330;
-  const fluffLook = new THREE.MeshStandardMaterial({ roughness: 1, color: "#8a97d8", emissive: "#3a458c", emissiveIntensity: 0.25 });
-  const fluff = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 22, 16), fluffLook, FLUFF);
-  fluff.frustumCulled = false;
-  scene.add(fluff);
-  const dummy = new THREE.Object3D();
+  const soft = puffs(scene, 1400);
+  const fluffColor = new THREE.Color();
+  const cloudColors = Array.from({ length: 5 }, () => new THREE.Color());
+  const foamColor = new THREE.Color("#c9dbe8");
+  let banks = [];
   const puff = (i, x, y, z, r) => {
-    dummy.position.set(x, y, z);
-    dummy.scale.set(r * 1.35, r * 0.8, r);
-    dummy.updateMatrix();
-    fluff.setMatrixAt(i, dummy.matrix);
+    if (r < 0.05) return;
+    for (const n of [0, 1]) banks.push({ at: [x + (hash(i + n * 900 + 0.2) - 0.5) * r * 1.7 * n, y + (hash(i + 0.4) - 0.35) * r * 0.9 * n, z + n * 0.4], r: r * (n ? 1.15 : 1.75), kind: (i + n) % 4, color: fluffColor });
   };
+  // the far moon, with its dark plains
+  const FAR = 220;
+  const disc = document.createElement("canvas");
+  disc.width = disc.height = FAR;
+  const dots2 = disc.getContext("2d").createImageData(FAR, FAR);
+  for (let j = 0; j < FAR; j++) for (let i = 0; i < FAR; i++) {
+    const [x, y] = [(i / FAR) * 2 - 1, (j / FAR) * 2 - 1];
+    const r = Math.hypot(x, y);
+    const n = bumps(x * 2.2 + 11, y * 2.2 + 4, 3) * 0.6 + bumps(x * 5 + 3, y * 5, 8) * 0.28 + bumps(x * 13, y * 13, 2) * 0.12;
+    const light = (1 - 0.42 * ease((n - 0.47) * 5)) * (1 - 0.18 * r ** 4);
+    dots2.data.set([250 * light, 242 * light, 222 * light, 255 * clamp((1 - r) * 70)], (j * FAR + i) * 4);
+  }
+  disc.getContext("2d").putImageData(dots2, 0, 0);
 
   const small = document.createElement("canvas");
   small.width = W / 4;
@@ -393,8 +532,11 @@ export function make(W, H, timeline, words) {
     moonlight.target.position.set(...focus);
     hemi.intensity = (high ? 1.25 : set === "sea" ? 0.9 : 0.72) + dawn * 0.4;
     moonlight.intensity = (high ? 1.7 : set === "sea" ? 1.45 : 1.1) + dawn * 0.5;
-    moonlight.color.set(mix("#b9ccff", "#ffc9a8", dawn * 1.3));
-    scene.environmentIntensity = 0.3 + (high ? 0.12 : 0) + dawn * 0.1;
+    moonlight.color.set(mix("#d3dcf0", "#ffc9a8", dawn * 1.3));
+    scene.environment = dawn > 0.2 ? morning : night;
+    scene.environmentIntensity = 0.85;
+    tick(C);
+    banks = [];
     scene.fog.near = high ? 45 : set === "high" ? 70 : 38;
     scene.fog.far = high ? 170 : set === "high" ? 150 : 120;
     const lamp = D.lamp ?? 1 + 0.05 * sin(C * 17);
@@ -413,8 +555,8 @@ export function make(W, H, timeline, words) {
     if (sea.visible) {
       sea.position.z = seaZ;
       const tops = sea.geometry.attributes.color.array;
-      const deep = new THREE.Color(mix("#163f86", "#3f5fb8", dawn * 1.6));
-      const foam = new THREE.Color(mix("#4f9fe0", "#ffb9b0", dawn));
+      const deep = new THREE.Color(mix("#0b2c44", "#3d5a78", dawn * 1.6));
+      const foam = new THREE.Color(mix("#6f9db4", "#f0c4b4", dawn));
       for (let i = 0; i < water.count; i++) {
         const y = top(flat[i * 3], flat[i * 3 + 2] + seaZ);
         water.setY(i, y);
@@ -459,11 +601,12 @@ export function make(W, H, timeline, words) {
       puffy.rotation.z = N.rz ?? 0;
       puffy.scale.setScalar(size);
       puffyBody.scale.set(1 + sq * 0.14, 1 - sq * 0.22, 1 + (N.stretch ? 0.15 : 0));
-      vapor.color.set(mix("#8f9ac0", "#ffb9d2", N.pink ?? 0));
-      vapor.emissive.set(mix("#5a6494", "#d8608f", N.pink ?? 0));
+      for (const m of [vapor, veil]) {
+        m.color.set(mix("#a9adba", "#f0b4c6", N.pink ?? 0));
+        m.emissive.set(mix("#5c627c", "#c86088", N.pink ?? 0));
+      }
       setCloud(face("cloud", 2, N));
       blushes.forEach((b) => (b.material.opacity = 0.25 + 0.75 * (N.pink ?? 0)));
-      arms.forEach((a, i) => (a.position.y = -0.35 + sin(C * 2 + i) * 0.08 + (N.hop ? 0.5 : 0)));
       tear.visible = (N.tear ?? 0) > 0.02;
       tear.position.y = -0.4 - 0.5 * (N.tear ?? 0);
       tear.scale.set(0.1, 0.14, 0.08);
@@ -498,7 +641,8 @@ export function make(W, H, timeline, words) {
     // ---- Nova
     const shining = (b) => {
       gold.emissiveIntensity = 0.05 + 0.42 * b;
-      gold.color.set(mix("#8d8470", "#ffd23f", b * 1.8));
+      gold.color.set(mix("#77705f", "#f3b52e", b * 1.8));
+      gold.userData.real.uOther.value.set(mix("#4e493f", "#d06a14", b * 1.8));
       novaGlow.scale.setScalar(Math.max(0.01, b * 4.4 * (1 + 0.05 * sin(C * 6))));
       novaLight.intensity = b * 6;
     };
@@ -589,14 +733,19 @@ export function make(W, H, timeline, words) {
     }
     const h = D.fountain ?? 0;
     jet.visible = h > 0.05;
-    froth.forEach((f, i) => {
-      f.visible = jet.visible;
-      if (!f.visible) return;
-      const a = (i / 16) * TAU + C * 2;
-      f.position.set(-4.2 + Math.cos(a) * (1.1 + 0.4 * hash(i)), 3.5 + h + sin(C * 9 + i * 2) * 0.22, 69.2 + sin(a) * (1.1 + 0.4 * hash(i)));
-      f.scale.setScalar(0.5 + 0.22 * sin(C * 11 + i * 3));
-    });
+    if (jet.visible) for (let i = 0; i < 46; i++) {
+      const a = (i / 46) * TAU * 3 + C * 2;
+      const r = (i % 3) * 0.55 + 0.3;
+      banks.push({ at: [-4.2 + Math.cos(a) * r, 3.35 + h + sin(C * 9 + i * 2) * 0.2 - r * 0.25, 69.2 + sin(a) * r], r: 0.62 + 0.2 * sin(C * 7 + i * 3), kind: i % 4, color: foamColor });
+    }
+    if (jet.visible) for (let i = 0; i < 70; i++) {
+      const up = (hash(i) + C * (0.5 + hash(i + 7) * 0.3)) % 1;
+      const side = (hash(i + 3) * 2 - 1) * (0.75 + up * 0.75);
+      banks.push({ at: [-4.2 + side, 3.5 + up * h, 69.2 + Math.sqrt(Math.max(0, 1 - side * side)) * 0.9], r: 0.32 + hash(i + 5) * 0.34, kind: i % 4, color: foamColor });
+    }
     if (jet.visible) {
+      run.repeat.set(2, Math.max(0.3, h / 7));
+      run.offset.y = -C * 1.1;
       jet.scale.set(1 + 0.06 * sin(C * 20), h, 1 + 0.06 * sin(C * 23));
       jet.position.set(-4.2, 3.5 + h / 2, 69.2);
     }
@@ -687,8 +836,12 @@ export function make(W, H, timeline, words) {
     }
 
     // ---- the clouds around
-    fluffLook.color.set(mix(high ? "#8f9ce0" : "#6f7fc8", "#ffc2b8", dawn * 1.3));
-    fluffLook.emissive.set(mix("#3a458c", "#c0607a", dawn * 1.2));
+    fluffColor.set(mix(high ? "#7f8bb8" : "#4a5680", "#f2b7a6", dawn * 1.4));
+    if (N) {
+      cloudColors.forEach((c, i) => c.copy(vapor.color).lerp(tone.set(mix("#b4c4f0", "#ffdcd0", dawn * 1.5)), 0.3 + i * 0.08).multiplyScalar((high ? 0.6 : 0.5) + i * 0.15));
+      puffy.updateMatrixWorld(true);
+      EDGE.forEach(({ p: [x, y, z], r, shade: s, d }, i) => banks.push({ at: puffyBody.localToWorld(point.set(x + sin(C * 0.6 + i) * 0.05, y + (d ? sin(C * 2 + d) * 0.08 + (N.hop ? 0.5 : 0) : 0), z)).toArray(), r: r * size, kind: i % 4, color: cloudColors[s] }));
+    }
     for (let i = 0; i < FLUFF; i++) {
       const c = Math.floor(i / 6);
       const r0 = 1 + hash(i + 400) * 1.2;
@@ -710,7 +863,6 @@ export function make(W, H, timeline, words) {
       } else if (c < 12) puff(i, (c % 2 ? 1 : -1) * (19 + hash(c) * 24) + dx * 1.2 + sin(C * 0.2 + c) * 1.5, 13 + hash(c + 90) * 9 + dy, (set === "sea" ? 34 : -20) - hash(c + 50) * 16 + dz, r0 * 1.2);
       else puff(i, 0, -50, 0, 0.01);
     }
-    fluff.instanceMatrix.needsUpdate = true;
 
     // ---- the camera
     const [e0, a0, e1, a1] = D.cam;
@@ -723,17 +875,18 @@ export function make(W, H, timeline, words) {
     camera.position.y += sin(C * 0.9) * 0.04 + sin(C * 83) * jolt;
     camera.lookAt(...aim);
     camera.updateMatrixWorld();
+    soft.draw(banks, camera);
 
     // ---- the sky behind it all
     const beyond = mixed(camera.position.toArray(), aim, 12);
     const horizon = high || camera.position.y > 14 ? H * 1.08 : clamp(onPicture(beyond[0], 0, beyond[2])[1], 100, H * 1.2);
     air.setTransform(0.5, 0, 0, 0.5, 0, 0);
     const heights = air.createLinearGradient(0, horizon - 1250, 0, horizon + 30);
-    for (const [at, night, morning] of [[0, "#060b2e", "#2b3a94"], [0.5, "#131b56", "#6a5cc0"], [0.82, "#37398c", "#f08aa6"], [1, "#5f58a8", "#ffd0a0"]]) heights.addColorStop(at, mix(night, morning, dawn * 1.5));
+    for (const [at, night, morning] of [[0, "#040818", "#22305c"], [0.5, "#0c1735", "#5d6090"], [0.82, "#22335c", "#d48d88"], [1, "#4a5c82", "#f5c698"]]) heights.addColorStop(at, mix(night, morning, dawn * 1.5));
     air.globalAlpha = 1;
     air.fillStyle = heights;
     air.fillRect(0, 0, W, H);
-    scene.fog.color.set(mix(high ? "#2b3282" : "#37398c", "#ee94a4", dawn * 1.2));
+    scene.fog.color.set(mix(high ? "#1c2a50" : "#26375f", "#d49a90", dawn * 1.2));
     const pan = (Math.atan2(aim[0] - camera.position.x, camera.position.z - aim[2]) * W) / 1.05;
     for (let i = 0; i < 260; i++) {
       air.globalAlpha = (1 - dawn * 1.3 > 0 ? 1 - dawn * 1.3 : 0) * (0.35 + 0.65 * hash(i + 5)) * (0.65 + 0.35 * sin(C * 3 + i * 1.7));
@@ -752,20 +905,12 @@ export function make(W, H, timeline, words) {
       around.addColorStop(1, "rgba(255,244,214,0)");
       air.fillStyle = around;
       air.fillRect(0, 0, W, H);
-      air.fillStyle = "#fff3d2";
-      air.beginPath();
-      air.arc(mx, my, 74, 0, TAU);
-      air.fill();
-      air.fillStyle = "rgba(226,200,150,.5)";
-      for (const [x, y, r] of [[-25, -19, 17], [22, 15, 22], [-15, 32, 10]]) {
-        air.beginPath();
-        air.arc(mx + x, my + y, r, 0, TAU);
-        air.fill();
-      }
+      air.drawImage(disc, mx - 74, my - 74, 148, 148);
     }
     air.globalAlpha = 1;
     heaven.needsUpdate = true;
-    renderer.render(scene, camera);
+    const sharp = camera.position.distanceTo(point.set(...aim));
+    shoot(sharp, clamp(42 / sharp, 2, 9), C);
     g.globalAlpha = 1;
     g.drawImage(renderer.domElement, 0, 0);
 
@@ -783,19 +928,6 @@ export function make(W, H, timeline, words) {
     edge.addColorStop(1, `rgba(4,6,24,${0.45 - dawn * 0.25})`);
     g.fillStyle = edge;
     g.fillRect(0, 0, W, H);
-    if (D.rush !== undefined) {
-      g.strokeStyle = "rgba(255,255,255,.28)";
-      g.lineCap = "round";
-      for (let i = 0; i < 26; i++) {
-        const a = hash(i) * TAU;
-        const r = 520 + ((hash(i + 30) * 900 + C * 2400) % 900);
-        g.lineWidth = 2 + hash(i + 60) * 4;
-        g.beginPath();
-        g.moveTo(W / 2 + Math.cos(a) * r, H / 2 + sin(a) * r * 0.8);
-        g.lineTo(W / 2 + Math.cos(a) * (r + 130), H / 2 + sin(a) * (r + 130) * 0.8);
-        g.stroke();
-      }
-    }
 
     // ---- the words that belong to the picture
     if (D.title !== undefined) {
