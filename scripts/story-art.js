@@ -501,7 +501,51 @@
           g.stroke();
         }
       }
-      emoji(scene.emoji, 540, 360, 250, pop(t, 0.05, 0.4), Math.sin(now * 2) * 0.1);
+      if (scene.flag) {
+        // a flag, drawn: stripes, or the red disc of Japan
+        const FL = { nl: ["h", "#ae1c28", "#ffffff", "#21468b"], it: ["v", "#009246", "#ffffff", "#ce2b37"], jp: ["d", "#ffffff", "#bc002d"] };
+        const fl = FL[scene.flag];
+        const fw = 450;
+        const fh = 300;
+        const sc = pop(t, 0.05, 0.45);
+        g.save();
+        g.translate(540, 385 + bob * 0.4);
+        g.rotate(Math.sin(now * 2) * 0.04);
+        g.scale(sc, sc);
+        g.shadowColor = "rgba(0,0,0,.5)";
+        g.shadowBlur = 40;
+        g.shadowOffsetY = 18;
+        g.fillStyle = "#fff";
+        g.fillRect(-fw / 2 - 10, -fh / 2 - 10, fw + 20, fh + 20);
+        g.shadowColor = "transparent";
+        g.save();
+        g.beginPath();
+        g.rect(-fw / 2, -fh / 2, fw, fh);
+        g.clip();
+        if (fl[0] === "d") {
+          g.fillStyle = fl[1];
+          g.fillRect(-fw / 2, -fh / 2, fw, fh);
+          g.beginPath();
+          g.arc(0, 0, fh * 0.3, 0, Math.PI * 2);
+          g.fillStyle = fl[2];
+          g.fill();
+        } else
+          for (let i = 0; i < 3; i++) {
+            g.fillStyle = fl[i + 1];
+            if (fl[0] === "h") g.fillRect(-fw / 2, -fh / 2 + (fh / 3) * i, fw, fh / 3 + 1);
+            else g.fillRect(-fw / 2 + (fw / 3) * i, -fh / 2, fw / 3 + 1, fh);
+          }
+        // a little light sweeping over the cloth
+        const sheen = g.createLinearGradient(-fw / 2, 0, fw / 2, 0);
+        const p = (now * 0.5) % 1.6 - 0.3;
+        sheen.addColorStop(Math.max(0, Math.min(1, p - 0.15)), "rgba(255,255,255,0)");
+        sheen.addColorStop(Math.max(0, Math.min(1, p)), "rgba(255,255,255,.28)");
+        sheen.addColorStop(Math.max(0, Math.min(1, p + 0.15)), "rgba(255,255,255,0)");
+        g.fillStyle = sheen;
+        g.fillRect(-fw / 2, -fh / 2, fw, fh);
+        g.restore();
+        g.restore();
+      } else emoji(scene.emoji, 540, 360, 250, pop(t, 0.05, 0.4), Math.sin(now * 2) * 0.1);
       // the question, as large as it fits
       g.font = '900 100px "Arial Black", "Segoe UI Black", sans-serif';
       const px = Math.min(100, ...scene.q.map((r) => Math.floor((100 * 940) / g.measureText(r).width)));

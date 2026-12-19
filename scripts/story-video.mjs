@@ -154,13 +154,12 @@ const QUIZ_WORDS = {
   en: { think: "THINK FAST…", sub: "3 QUESTIONS", big: ["CAN YOU GET", "3 OUT OF 3?"], hook: "Quick quiz. Can you get three out of three?", end: ["WHAT'S", "YOUR SCORE?"], button: "COMMENT YOUR SCORE", endSay: "What's your score? Tell me in the comments." },
   ru: { think: "ДУМАЙ БЫСТРЕЕ…", sub: "3 ВОПРОСА", big: ["СМОЖЕШЬ", "3 ИЗ 3?"], hook: "Быстрая викторина. Сможешь ответить на все три?", end: ["КАКОЙ", "У ТЕБЯ СЧЁТ?"], button: "ПИШИ СЧЁТ В КОММЕНТАРИЯХ", endSay: "Какой у тебя счёт? Напиши в комментариях." },
 };
-const quizScenes = (lang) => {
-  const w = QUIZ_WORDS[lang];
+const quizScenes = (lang, rounds = Q, w = QUIZ_WORDS[lang], introEmoji = "🧠") => {
   return [
-    { mode: "intro", emoji: "🧠", sub: w.sub, big: w.big, bigEn: w.big, say: w.hook, en: w.hook, sfx: "boom", min: 2.4 },
-    ...Q.flatMap((q, i) => {
+    { mode: "intro", emoji: introEmoji, sub: w.sub, big: w.big, bigEn: w.big, say: w.hook, en: w.hook, sfx: "boom", min: 2.4 },
+    ...rounds.flatMap((q, i) => {
       const c = q[lang];
-      const base = { round: i + 1 + " / 3", emoji: q.emoji, q: c.q, opts: c.opts, answer: q.answer, hue: q.hue, think: w.think };
+      const base = { round: i + 1 + " / 3", emoji: q.emoji, flag: q.flag, q: c.q, opts: c.opts, answer: q.answer, hue: q.hue, think: w.think };
       return [
         { ...base, say: c.ask, en: c.ask, tail: 3, ticks: 3, sfx: "pop" },
         { ...base, mode: "reveal", fact: c.fact, say: c.tell, en: c.tell, tail: i === 2 ? 0.4 : 0.3, sfx: "fanfare" },
@@ -170,6 +169,30 @@ const quizScenes = (lang) => {
   ].map((s) => ({ art: "quiz", clean: true, ...s }));
 };
 STORIES.quiz = quizScenes(STORY_LANG);
+
+// the same card, with flags to guess
+const FLAGS = [
+  {
+    flag: "jp", hue: HUE[1], answer: 2,
+    en: { q: ["WHOSE FLAG", "IS THIS?"], opts: ["BANGLADESH", "PALAU", "JAPAN"], fact: ["JAPAN!", "“NIPPON” MEANS", "“ORIGIN OF THE SUN”"], ask: "Round one. Whose flag is this?", tell: "Japan! Nippon means origin of the sun." },
+    ru: { q: ["ЧЕЙ ЭТО", "ФЛАГ?"], opts: ["БАНГЛАДЕШ", "ПАЛАУ", "ЯПОНИЯ"], fact: ["ЯПОНИЯ!", "«НИППОН» ЗНАЧИТ", "«ИСТОК СОЛНЦА»"], ask: "Первый флаг. Чей это флаг?", tell: "Япония! Ниппон значит исток солнца." },
+  },
+  {
+    flag: "nl", hue: HUE[0], answer: 1,
+    en: { q: ["WHOSE FLAG", "IS THIS?"], opts: ["LUXEMBOURG", "NETHERLANDS", "RUSSIA"], fact: ["NETHERLANDS!", "LUXEMBOURG'S IS ALMOST", "THE SAME, LIGHTER BLUE"], ask: "Round two. Whose flag is this?", tell: "The Netherlands! Luxembourg's flag is almost the same, just with a lighter blue." },
+    ru: { q: ["ЧЕЙ ЭТО", "ФЛАГ?"], opts: ["ЛЮКСЕМБУРГ", "НИДЕРЛАНДЫ", "РОССИЯ"], fact: ["НИДЕРЛАНДЫ!", "У ЛЮКСЕМБУРГА ПОЧТИ ТАКОЙ,", "НО СИНИЙ СВЕТЛЕЕ"], ask: "Второй флаг. Чей это флаг?", tell: "Нидерланды! У Люксембурга почти такой же флаг, только синий светлее." },
+  },
+  {
+    flag: "it", hue: HUE[2], answer: 0,
+    en: { q: ["LAST FLAG.", "WHOSE IS IT?"], opts: ["ITALY", "IRELAND", "IVORY COAST"], fact: ["ITALY!", "IRELAND HAS ORANGE,", "IVORY COAST IS MIRRORED"], ask: "Last one. Whose flag is this?", tell: "Italy! Ireland has orange instead of red, and the Ivory Coast flag is the mirror image." },
+    ru: { q: ["ПОСЛЕДНИЙ.", "ЧЕЙ ФЛАГ?"], opts: ["ИТАЛИЯ", "ИРЛАНДИЯ", "КОТ-Д'ИВУАР"], fact: ["ИТАЛИЯ!", "У ИРЛАНДИИ ОРАНЖЕВЫЙ,", "У КОТ-Д'ИВУАРА ЗЕРКАЛЬНЫЙ"], ask: "Последний флаг. Чей это флаг?", tell: "Италия! У Ирландии вместо красного оранжевый, а флаг Кот-д'Ивуара зеркальный." },
+  },
+];
+const FLAG_WORDS = {
+  en: { ...QUIZ_WORDS.en, sub: "3 FLAGS", big: ["GUESS THE", "FLAG!"], hook: "Guess the flag. Can you get all three?" },
+  ru: { ...QUIZ_WORDS.ru, sub: "3 ФЛАГА", big: ["УГАДАЙ", "ФЛАГ!"], hook: "Угадай флаг. Сможешь все три?" },
+};
+STORIES.flags = quizScenes(STORY_LANG, FLAGS, FLAG_WORDS[STORY_LANG], "🌍");
 
 // a date, and a factory that will not wait
 STORIES.date = [
