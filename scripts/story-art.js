@@ -415,17 +415,43 @@
 
   // ---- the scenes: t seconds in, k the part done
   const ART = {
-    /** A quiz card: the question, three answers, a countdown, then the answer and a fact. */
+    /** A quiz card: the question, three answers, a countdown, then the answer, confetti and a fact. */
     quiz(t, k, scene) {
       const [c1, c2] = scene.hue ?? ["#3b2a8c", "#14103a"];
-      sky(c1, c2);
-      rays(540, 700, t, "rgba(255,255,255,.05)");
       const mode = scene.mode ?? "ask";
-      const bob = Math.sin(t * 3) * 14;
-      const emoji = (e, x, y, px, s = 1) => {
+      const hash = (n) => {
+        const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+        return x - Math.floor(x);
+      };
+      const now = scene.start + t; // a clock that keeps running across the cuts
+      sky(c1, c2);
+      // a soft light that drifts, and bubbles that float up
+      const glow = g.createRadialGradient(540 + Math.sin(now * 0.6) * 260, 620, 0, 540, 700, 1100);
+      glow.addColorStop(0, "rgba(255,255,255,.22)");
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = glow;
+      g.fillRect(0, 0, W, H);
+      rays(540, 640, now, "rgba(255,255,255,.06)");
+      for (let i = 0; i < 26; i++) {
+        const r = 14 + hash(i) * 44;
+        const x = hash(i + 50) * W + Math.sin(now * 0.8 + i) * 30;
+        const y = H + 80 - (((now * (40 + hash(i + 9) * 90)) + hash(i + 20) * H * 2) % (H + 200));
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fillStyle = "rgba(255,255,255," + (0.05 + hash(i + 3) * 0.08) + ")";
+        g.fill();
+      }
+      const bob = Math.sin(now * 3) * 14;
+      const emoji = (e, x, y, px, sc = 1, spin = 0) => {
+        const halo = g.createRadialGradient(x, y + bob, 10, x, y + bob, px * 0.9);
+        halo.addColorStop(0, "rgba(255,255,255,.35)");
+        halo.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = halo;
+        g.fillRect(x - px, y + bob - px, px * 2, px * 2);
         g.save();
         g.translate(x, y + bob);
-        g.scale(s, s);
+        g.rotate(spin);
+        g.scale(sc, sc);
         g.font = px + 'px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
         g.textAlign = "center";
         g.textBaseline = "middle";
@@ -433,29 +459,59 @@
         g.restore();
       };
       if (mode === "intro" || mode === "outro") {
-        emoji(scene.emoji, 540, 1000, 420, pop(t, 0.15, 0.5));
+        emoji(scene.emoji, 540, 1000, 440, pop(t, 0.15, 0.5), Math.sin(now * 2.2) * 0.12);
         if (mode === "outro") {
-          const s = pop(t, 0.6) * (1 + Math.sin(t * 6) * 0.02);
+          const sc = pop(t, 0.6) * (1 + Math.sin(t * 6) * 0.025);
+          g.font = "700 60px " + FACE;
+          const wide = Math.min(1000, g.measureText(scene.button).width + 150);
           g.save();
-          g.translate(540, 1480);
-          g.scale(s, s);
-          panel(-400, -90, 800, 180, 90, "#ff3d57");
-          label(scene.button, 0, 4, 64, "#fff");
+          g.translate(540, 1500);
+          g.scale(sc, sc);
+          g.shadowColor = "rgba(255,61,87,.7)";
+          g.shadowBlur = 40;
+          panel(-wide / 2, -90, wide, 180, 90, "#ff3d57");
+          g.shadowColor = "transparent";
+          label(scene.button, 0, 4, 60, "#fff");
           g.restore();
         } else {
-          label(scene.sub, 540, 1360, 70, "#fff");
+          // three question marks that bounce in
+          for (let i = 0; i < 3; i++) {
+            const sc = pop(t, 0.5 + i * 0.18, 0.3);
+            g.save();
+            g.translate(300 + i * 240, 1400 + Math.sin(now * 5 + i) * 10);
+            g.scale(sc, sc);
+            text("?", 0, 0, 170, ["#ff5c7a", "#ffd93d", "#4aa8ff"][i], { width: 24 });
+            g.restore();
+          }
+          label(scene.sub, 540, 1620, 80, "#fff");
         }
         return;
       }
-      // the round badge
-      panel(340, 90, 400, 90, 45, "rgba(255,255,255,.16)");
-      label(scene.round, 540, 137, 52, "#fff");
-      emoji(scene.emoji, 540, 350, 230, pop(t, 0.05, 0.4));
+      // the round: three dots, the ones done lit up
+      const round = Number(scene.round[0]);
+      panel(340, 80, 400, 100, 50, "rgba(0,0,0,.3)");
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        g.arc(430 + i * 110, 130, 26, 0, Math.PI * 2);
+        g.fillStyle = i + 1 < round || (i + 1 === round && mode === "reveal") ? "#31e08a" : i + 1 === round ? "#ffd93d" : "rgba(255,255,255,.25)";
+        g.fill();
+        if (i + 1 === round) {
+          g.lineWidth = 6;
+          g.strokeStyle = "#fff";
+          g.stroke();
+        }
+      }
+      emoji(scene.emoji, 540, 360, 250, pop(t, 0.05, 0.4), Math.sin(now * 2) * 0.1);
       // the question, as large as it fits
       g.font = '900 100px "Arial Black", "Segoe UI Black", sans-serif';
       const px = Math.min(100, ...scene.q.map((r) => Math.floor((100 * 940) / g.measureText(r).width)));
       const top = 620;
-      scene.q.forEach((row, i) => text(row, 540, top + i * px * 1.18, px, i === scene.q.length - 1 ? "#ffd93d" : "#fff", { width: 22 }));
+      g.save();
+      const qs = mode === "ask" ? pop(t, 0.05, 0.35) : 1;
+      g.translate(540, top + ((scene.q.length - 1) * px * 1.18) / 2);
+      g.scale(qs, qs);
+      scene.q.forEach((row, i) => text(row, 0, (i - (scene.q.length - 1) / 2) * px * 1.18, px, i === scene.q.length - 1 ? "#ffd93d" : "#fff", { width: 22 }));
+      g.restore();
       // the answers
       const letters = ["A", "B", "C"];
       const colors = ["#ff5c7a", "#ffd93d", "#4aa8ff"];
@@ -463,19 +519,40 @@
       scene.opts.forEach((o, i) => {
         const y = 1010 + i * 170;
         const right = i === scene.answer;
-        const s = pop(t, 0.15 + i * 0.16, 0.3) * (reveal && right ? 1 + 0.05 * Math.sin(Math.min(t, 1) * 14) * (1 - Math.min(1, t)) + 0.04 : 1);
+        const hit = reveal && right ? 1 + 0.07 * Math.max(0, 1 - t / 0.5) ** 2 * Math.cos(t * 28) + 0.03 : 1;
+        const sc = pop(t, 0.15 + i * 0.16, 0.3) * hit;
+        const shake = reveal && !right ? Math.sin(t * 60) * 7 * Math.max(0, 1 - t / 0.4) : 0;
         g.save();
-        g.translate(540, y);
-        g.scale(s, s);
+        g.translate(540 + shake, y);
+        g.scale(sc, sc);
         g.globalAlpha = reveal && !right ? 0.35 : 1;
-        panel(-440, -68, 880, 136, 68, reveal && right ? "#31b36b" : "rgba(255,255,255,.14)");
+        if (reveal && right) {
+          g.shadowColor = "rgba(49,224,138,.9)";
+          g.shadowBlur = 50;
+        }
+        const fill = g.createLinearGradient(0, -68, 0, 68);
+        if (reveal && right) {
+          fill.addColorStop(0, "#4be59a");
+          fill.addColorStop(1, "#1f9d5c");
+        } else {
+          fill.addColorStop(0, "rgba(255,255,255,.30)");
+          fill.addColorStop(1, "rgba(255,255,255,.10)");
+        }
+        panel(-440, -68, 880, 136, 68, fill);
+        g.shadowColor = "transparent";
+        g.lineWidth = 4;
+        g.strokeStyle = "rgba(255,255,255,.45)";
+        g.beginPath();
+        g.roundRect(-440, -68, 880, 136, 68);
+        g.stroke();
         g.beginPath();
         g.arc(-360, 0, 46, 0, Math.PI * 2);
         g.fillStyle = reveal && right ? "#fff" : colors[i];
         g.fill();
-        label(letters[i], -360, 4, 56, reveal && right ? "#31b36b" : "#141830");
-        label(o, 20, 4, Math.min(66, Math.floor((66 * 600) / (g.font = "700 66px " + FACE, g.measureText(o).width))), "#fff");
-        if (reveal && right) label("✓", 380, 4, 70, "#fff");
+        label(letters[i], -360, 4, 56, reveal && right ? "#1f9d5c" : "#141830");
+        g.font = "700 66px " + FACE;
+        label(o, 20, 4, Math.min(66, Math.floor((66 * 600) / g.measureText(o).width)), "#fff");
+        if (reveal && right) label("✓", 380, 4, 74, "#fff");
         g.restore();
       });
       if (!reveal) {
@@ -484,35 +561,54 @@
         if (left <= 3.05 && left > 0) {
           const n = Math.ceil(left - 0.02);
           const frac = left - Math.floor(left - 0.001);
-          const grow = 1 + 0.25 * Math.max(0, frac - 0.7) / 0.3;
+          const grow = 1 + 0.3 * Math.max(0, frac - 0.75) / 0.25;
+          const hot = n === 1 ? "#ff3d57" : n === 2 ? "#ffb81c" : "#31e08a";
           g.save();
-          g.translate(540, 1690);
+          g.translate(540, 1700);
           g.scale(grow, grow);
+          g.shadowColor = hot;
+          g.shadowBlur = 40;
           g.beginPath();
-          g.arc(0, 0, 120, 0, Math.PI * 2);
-          g.fillStyle = "rgba(0,0,0,.35)";
+          g.arc(0, 0, 130, 0, Math.PI * 2);
+          g.fillStyle = "rgba(0,0,0,.45)";
           g.fill();
           g.beginPath();
-          g.arc(0, 0, 120, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, left / 3));
-          g.lineWidth = 22;
-          g.strokeStyle = n === 1 ? "#ff3d57" : "#ffd93d";
+          g.arc(0, 0, 130, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, left / 3));
+          g.lineWidth = 26;
+          g.strokeStyle = hot;
           g.lineCap = "round";
           g.stroke();
-          text(String(Math.max(1, n)), 0, 8, 130, "#fff", { width: 16 });
+          g.shadowColor = "transparent";
+          text(String(Math.max(1, n)), 0, 8, 140, "#fff", { width: 16 });
           g.restore();
         } else if (left > 3.05) {
-          label("THINK FAST…", 540, 1690, 74, "rgba(255,255,255,.85)");
+          label(scene.think, 540, 1700, 76, "rgba(255,255,255," + (0.65 + 0.3 * Math.sin(now * 6)) + ")");
         }
       } else {
-        const s = pop(t, 0.35, 0.4);
+        // the fact, and confetti from the right answer
+        const sc = pop(t, 0.35, 0.4);
         g.save();
-        g.translate(540, 1690);
-        g.scale(s, s);
-        g.font = '700 56px ' + FACE;
+        g.translate(540, 1700);
+        g.scale(sc, sc);
         const rows = scene.fact;
         panel(-460, -(rows.length * 36 + 40), 920, rows.length * 72 + 80, 50, "rgba(12,16,34,.82)");
         rows.forEach((r, i) => label(r, 0, -(rows.length * 36) + 36 + i * 72, 54, i === 0 ? "#ffd93d" : "#fff"));
         g.restore();
+        const cc = ["#ff5c7a", "#ffd93d", "#4aa8ff", "#31e08a", "#fff", "#c77dff"];
+        for (let i = 0; i < 110; i++) {
+          const ang = -Math.PI / 2 + (hash(i) - 0.5) * 2.6;
+          const speed = 700 + hash(i + 7) * 1100;
+          const x = 540 + Math.cos(ang) * speed * t * 0.75 + Math.sin(t * 6 + i) * 18;
+          const y = 1010 + scene.answer * 170 + Math.sin(ang) * speed * t * 0.75 + 1500 * t * t * 0.5;
+          if (y > H + 40 || t > 2.8) continue;
+          g.save();
+          g.translate(x, y);
+          g.rotate(t * (4 + hash(i + 3) * 8) + i);
+          g.fillStyle = cc[i % cc.length];
+          g.globalAlpha = Math.max(0, 1 - t / 2.8);
+          g.fillRect(-10, -5, 20, 10);
+          g.restore();
+        }
       }
     },
     showroom(t) {
