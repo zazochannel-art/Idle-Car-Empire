@@ -1572,7 +1572,7 @@
       reader.readAsDataURL(blob);
     });
 
-  window.makeStory = async (scenes, { words: inPictures, stills, cover, bitrate }) => {
+  window.makeStory = async (scenes, { words: inPictures, stills, cover, bitrate, demo, recorded }) => {
     words = inPictures;
     const canvas = document.querySelector("canvas");
     g = canvas.getContext("2d");
@@ -1615,7 +1615,7 @@
     const shot = (s, local) => world.render({ stage: s.world, local: s.built ? local + 3 : local, night: s.night ? Math.min(1, s.night[0] + (s.night[1] - s.night[0]) * (local / 1.4)) : 0, clock: s.start + local, swoop: !!s.swoop && !(local < 0), money: !s.end && !s.swoop });
     // the 3D frames are too slow to draw while recording: draw them ahead
     const FPS = 30;
-    if (world && !stills)
+    if (world && !stills && !demo)
       for (const s of timeline.filter((s) => s.world)) {
         s.frames = [];
         for (let f = 0; f <= Math.ceil(s.seconds * FPS); f++) {
@@ -1757,8 +1757,8 @@
     bed.connect(mix.destination);
     const graph = buildGraph(mix, bed);
     graph.out.gain.value = 1;
-    if (window.World?.load) await window.World.load(mix);
-    if (window.World?.score) window.World.score(mix, mix.destination, timeline, total);
+    if (window.World?.load) await window.World.load(mix, { recorded });
+    if (window.World?.score) window.World.score(mix, mix.destination, timeline, total, { demo });
     else for (let i = 0; i * BAR_SECONDS < total; i++) playBar(mix, graph, barNotes(7, 40 + i), i * BAR_SECONDS);
     timeline.forEach((s, i) => {
       let peak = 0;
@@ -1776,6 +1776,7 @@
       for (let n = 0; n < (s.ticks ?? 0); n++) SFX.tick(mix, mix.destination, s.start + s.seconds - (s.ticks - n) + 0.02);
     });
     const song = await mix.startRendering();
+    if (demo) return { data: await base64(new Blob([song.getChannelData(0), song.getChannelData(1)])), seconds: total };
     const sound = new AudioContext({ sampleRate: rate });
     const track = sound.createMediaStreamDestination();
     const player = sound.createBufferSource();

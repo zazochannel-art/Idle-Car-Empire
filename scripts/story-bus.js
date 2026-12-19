@@ -386,9 +386,8 @@ export function make(W, H) {
     const widths = texts.map((t) => widthOf(t, px));
     let x = 540 - (widths.reduce((a, b) => a + b, 0) + gap * (texts.length - 1)) / 2;
     chunks.forEach((c, i) => {
-      const from = c.notes[0].at;
-      const last = c.notes.at(-1);
-      const now = clock >= from - 0.04 && clock < last.at + last.long + 0.03;
+      const from = c.show ?? c.notes[0].at;
+      const now = clock >= from - 0.04 && clock < (chunks[i + 1]?.show ?? from + 0.5);
       const hop = now ? Math.sin(Math.PI * clamp((clock - from + 0.04) / 0.28)) : 0;
       const painted = c.paint ? color : clock >= from - 0.04 ? "#ff3d8b" : "#3b2a7a";
       write(texts[i], x + widths[i] / 2, y - hop * 26, px, painted, shown * (1 + hop * 0.16), hop * 0.04 * (i % 2 ? 1 : -1));
@@ -585,12 +584,15 @@ export function make(W, H) {
 }
 
 let voice = null;
-export async function load(a) {
+let record = null;
+/** The singer's track, and the finished song when there is one (scripts/story-sing.py). */
+export async function load(a, { recorded } = {}) {
   voice = await a.decodeAudioData(await (await fetch("work/song.wav")).arrayBuffer());
+  if (recorded) record = await a.decodeAudioData(await (await fetch("work/record.wav")).arrayBuffer());
 }
 
 /** The band: plucked strings, bass, drums and bells under the singing, with the sounds of the story. */
-export function score(a, dest, timeline) {
+export function score(a, dest, timeline, total, { demo } = {}) {
   const song = timeline[0].world.song;
   const B = song.beat;
   const end = a.createDynamicsCompressor();
@@ -659,7 +661,20 @@ export function score(a, dest, timeline) {
   // half bars: one, one, five, five / one, four, five, one
   const CHORDS = { I: [0, 4, 7], IV: [5, 9, 12], V: [-5, -1, 2] };
   const PLAN = ["I", "I", "V", "V", "I", "IV", "V", "I"];
+  if (record) {
+    const s = a.createBufferSource();
+    const v = a.createGain();
+    s.buffer = record;
+    // our own band opens under the spoken words, the recording takes over for the first verse
+    const from = song.starts[1] - 0.16;
+    v.gain.setValueAtTime(0, 0);
+    v.gain.setValueAtTime(0, from);
+    v.gain.linearRampToValueAtTime(1.4, from + 0.08);
+    s.connect(v).connect(end);
+    s.start(0);
+  }
   song.parts.forEach((beats, part) => {
+    if (record && part) return;
     const key = song.keys[part];
     for (let n = 0; n < beats; n++) {
       const at = song.starts[part] + n * B;
@@ -688,10 +703,11 @@ export function score(a, dest, timeline) {
     }
   });
   // a xylophone plays the tune with the singer
-  for (const s of timeline) for (const c of (s.world.rows ?? []).flat()) for (const n of c.notes) {
+  if (!record) for (const s of timeline) for (const c of (s.world.rows ?? []).flat()) for (const n of c.notes) {
     note(hz(n.half + 12), n.at, 0.28, 0.17, "sine");
     note(hz(n.half + 36), n.at, 0.07, 0.05, "sine");
   }
+  if (demo) return;
   // the story
   for (const at of [0.04, 0.3]) for (const f of [415, 523]) note(f, at, 0.2, 0.3, "square", f * 0.99);
   for (let v = 1; v <= 4; v++) {

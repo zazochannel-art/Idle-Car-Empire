@@ -312,7 +312,7 @@ const TOON_WORDS = {
 STORIES.toon = quizScenes(STORY_LANG, TOON, TOON_WORDS[STORY_LANG]).map(({ big, bigEn: _, emoji: __, ...s }) => ({ ...s, art: "quizToon", title: big }));
 
 // a song for small children: a little bus learns its colors (scripts/story-song.mjs, scripts/story-bus.js)
-STORIES.bus = busScenes(STORY_LANG);
+STORIES.bus = busScenes(STORY_LANG, process.env.SUNG === "1");
 
 // a date, and a factory that will not wait
 STORIES.date = [
@@ -378,9 +378,10 @@ async function speak() {
       const wave = Float32Array.from(wav.slice(0, Math.floor(tts.sampleRate * duration[0])));
       writeFileSync(kept, Buffer.from(wave.buffer));
       return { wave, rate: tts.sampleRate };
-    });
+    }, process.env.SUNG === "1", { words: !process.env.DEMO, lines: !process.env.RECORD });
+    if (process.env.RECORD) writeFileSync(join(WORK, "record.wav"), readFileSync(process.env.RECORD));
     st.writeWavFile(join(WORK, "song.wav"), [...wave], rate);
-    console.log("song: " + log.join(", "));
+    console.log("song: " + log.join("\n  "));
     if (process.env.SONG_ONLY) process.exit();
   }
   for (const [i, scene] of SCENES.entries()) {
@@ -438,9 +439,15 @@ if (world) await page.addScriptTag({ content: world.outputFiles[0].text });
 if (STORY === "toon") await page.addScriptTag({ path: join(ROOT, "scripts", "story-toon.js") });
 await page.addScriptTag({ path: join(ROOT, "scripts", "story-art.js") });
 const result = await page.evaluate(
-  async ({ scenes, words, stills, cover, bitrate }) => window.makeStory(scenes, { words, stills, cover, bitrate }),
-  { scenes: SCENES, words: WORDS[STORY_LANG], stills: process.env.STILLS?.includes(",") ? process.env.STILLS.split(",").map(Number) : !!process.env.STILLS, cover: process.env.COVER ? Number(process.env.COVER) : null, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000 },
+  async ({ scenes, ...options }) => window.makeStory(scenes, options),
+  { scenes: SCENES, words: WORDS[STORY_LANG], stills: process.env.STILLS?.includes(",") ? process.env.STILLS.split(",").map(Number) : !!process.env.STILLS, cover: process.env.COVER ? Number(process.env.COVER) : null, bitrate: Number(process.env.VIDEO_BPS) || 1_350_000, demo: !!process.env.DEMO, recorded: STORY === "bus" && !process.env.DEMO && !!process.env.RECORD },
 );
+if (process.env.DEMO) {
+  // only the song, for the singing model: two channels of 32 bit floats, one after the other
+  writeFileSync(join(WORK, `demo-${STORY_LANG}.f32`), Buffer.from(result.data, "base64"));
+  await browser.close();
+  process.exit();
+}
 const name = process.env.COVER ? `cover-${TAG}${STORY_LANG}.png` : process.env.STILLS ? `stills-${TAG}${STORY_LANG}.png` : `idle-car-empire-story-${TAG}${STORY_LANG}.mp4`;
 writeFileSync(join(WORK, name), Buffer.from(result.data, "base64"));
 console.log(`story: ${name} written, ${result.seconds.toFixed(1)} s`);

@@ -55,12 +55,29 @@ const sung = (lines, part) =>
     });
   });
 
+/** The two halves of a line, each said in one breath; the second starts with the chunk on this beat. */
+const halves = (row, lang, line) => {
+  const on = (c) => Math.round(c.notes[0].at / BEAT_S - line);
+  const at = lang === "en" ? (row[0].text === "Red" ? 4 : 3) : row[0].text === "Вместе" ? 2 : 4;
+  const parts = [row.filter((c) => on(c) < at), row.filter((c) => on(c) >= at)];
+  return parts.map((chunks, i) => {
+    const same = chunks.length === 3 && chunks.every((c) => c.text.toLowerCase() === chunks[0].text.toLowerCase());
+    return { chunks, text: chunks.map((c) => c.text).join(same ? ", " : " ") + (i ? "!" : ","), at: (line + (i ? at : 0)) * BEAT_S, room: (i ? 7.6 - at : at - 0.1) * BEAT_S };
+  });
+};
+
 /** The scenes for story-video.mjs. */
-export function busScenes(lang) {
+export function busScenes(lang, melodic = false) {
   const w = WORDS[lang];
+  /** A spoken half line is quicker than its notes: light up the words with the voice. */
+  const shown = (lines, part) => {
+    const rows = sung(lines, part);
+    if (!melodic) rows.forEach((row, i) => halves(row, lang, starts[part] + i * 8).forEach((h) => h.chunks.forEach((c) => (c.show = h.at + (c.notes[0].at - h.at) * 0.72))));
+    return rows;
+  };
   const song = { beat: BEAT_S, starts: starts.map((b) => b * BEAT_S), parts: PARTS, keys: KEYS, colors: COLORS, names: w.names };
   return PARTS.map((beats, part) => ({
-    world: { part, song, title: part === 0 ? w.title : part === 6 ? w.end : null, rows: part === 0 || part === 6 ? null : sung(part === 5 ? w.outro : w.verses[part - 1], part) },
+    world: { part, song, title: part === 0 ? w.title : part === 6 ? w.end : null, rows: part === 0 || part === 6 ? null : shown(part === 5 ? w.outro : w.verses[part - 1], part) },
     look: "own",
     clean: true,
     silent: true,
@@ -71,7 +88,7 @@ export function busScenes(lang) {
 }
 
 /** The whole singing part as one track; `speak(text, pace)` gives { wave, rate }. */
-export async function singBus(lang, speak) {
+export async function singBus(lang, speak, melodic = false, { words = true, lines = true } = {}) {
   const w = WORDS[lang];
   const total = (starts.at(-1) + PARTS.at(-1)) * BEAT_S;
   let out = null;
@@ -82,11 +99,20 @@ export async function singBus(lang, speak) {
   };
   const known = new Map();
   const say = async (text, pace) => {
-    if (!known.has(text)) known.set(text, await speak(text, pace));
-    const s = known.get(text);
+    const key = text + pace;
+    if (!known.has(key)) known.set(key, await speak(text, pace));
+    const s = known.get(key);
     rate = s.rate;
     out ??= new Float32Array(Math.ceil(total * rate));
     return s.wave;
+  };
+  /** Without the silence around it. */
+  const tight = (x) => {
+    let a = 0;
+    let b = x.length - 1;
+    while (a < b && Math.abs(x[a]) < 0.012) a++;
+    while (b > a && Math.abs(x[b]) < 0.012) b--;
+    return x.slice(Math.max(0, a - 300), b + 900);
   };
   // spoken words, a little higher than the model's own voice
   const spoken = async (text, at, room) => {
@@ -103,8 +129,28 @@ export async function singBus(lang, speak) {
     return wave.length / rate;
   };
   const log = [];
-  log.push("hook " + (await spoken(w.hook, 0.12, 3.2)).toFixed(2) + " s");
-  for (let part = 1; part <= 5; part++)
+  await say(w.hook, 0.85);
+  if (words) log.push("hook " + (await spoken(w.hook, 0.12, 3.2)).toFixed(2) + " s");
+  if (!lines) log.push("the song is sung elsewhere");
+  else if (!melodic) {
+    // the model's own voice, untouched: only its pace is chosen, so that each half line fits its beats
+    const slow = [];
+    for (let part = 1; part <= 5; part++)
+      for (const [row, line] of sung(part === 5 ? w.outro : w.verses[part - 1], part).entries())
+        for (const h of halves(line, lang, starts[part] + row * 8)) {
+          let pace = 0.76;
+          let x = tight(await say(h.text, pace));
+          for (let n = 0; n < 4 && x.length / rate > h.room; n++) {
+            pace = Math.round(pace * Math.max(1.06, (x.length / rate / h.room) * 1.03) * 100) / 100;
+            x = tight(await say(h.text, pace));
+          }
+          let top = 0;
+          for (const v of x) top = Math.max(top, Math.abs(v));
+          put(x, h.at, 0.62 / top);
+          slow.push(`${h.text} ${(x.length / rate).toFixed(2)}/${h.room.toFixed(2)} x${pace}`);
+        }
+    log.push(...slow);
+  } else for (let part = 1; part <= 5; part++)
     for (const chunk of sung(part === 5 ? w.outro : w.verses[part - 1], part).flat()) {
       const x = await say(chunk.text + "!", 1);
       const { start, wave } = singChunk(x, rate, chunk.notes.map((n) => ({ ...n, hz: 220 * 2 ** (n.half / 12) })));
@@ -112,6 +158,6 @@ export async function singBus(lang, speak) {
       // a second child, a touch late
       put(singChunk(x, rate, chunk.notes.map((n) => ({ ...n, hz: 220 * 2 ** ((n.half + 0.09) / 12) })), 1.24).wave, start + 0.018, 0.4);
     }
-  log.push("bye " + (await spoken(w.bye, starts[6] * BEAT_S + 0.1, 1.6)).toFixed(2) + " s");
+  if (words) log.push("bye " + (await spoken(w.bye, starts[6] * BEAT_S + 0.1, 1.6)).toFixed(2) + " s");
   return { wave: out, rate, log };
 }
