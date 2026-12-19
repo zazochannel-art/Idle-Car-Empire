@@ -1,6 +1,7 @@
 // Quizzes of scripts/story-video.mjs in loud stripes of color: every stripe holds one answer as a shiny toy,
 // and the right one bursts over the whole screen. STORY=punch has three answers, STORY=duel two, and
-// STORY=odd hides one different toy in a crowd. The picture depends only on the clock it is given.
+// STORY=odd hides one different toy in a crowd. STORY=truth asks whether a fact is true, and in STORY=gone
+// one toy disappears from a board that has to be remembered. The picture depends only on the clock it is given.
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clamp, ease, hash, kit, lerp, spring, TAU } from "./story-kit.js";
@@ -19,6 +20,7 @@ const TEAL = ["#12c8b4", "#06a08f"];
 const AMBER = ["#ffb81a", "#ff9800"];
 const ROSE = ["#ff4d8d", "#ec1f68"];
 const BLUE = ["#2b8cff", "#0f68e0"];
+const GREEN = ["#1fcf6b", "#0fb257"];
 /** The toys of each round, the colors of their stripes, and how they lie. */
 const SETS = {
   planets: { toys: ["mercury", "venus", "mars"], inks: [PURPLE, TEAL, AMBER] },
@@ -34,17 +36,36 @@ const CROWDS = {
   middle: { toy: "banana", odd: "banana", flip: true, cols: 5, rows: 7, at: 13, size: 1.16, ink: PURPLE },
   hard: { toy: "star", odd: "star6", cols: 6, rows: 8, at: 32, size: 1.1, ink: ROSE },
 };
+/** Facts about `toy`: the color behind it, and whether the answer is the first one, "true". */
+const FACTS = {
+  hearts: { toy: "octopus", ink: BLUE },
+  memory: { toy: "goldfish", ink: PURPLE },
+  rays: { toy: "banana", ink: TEAL },
+};
+const VERDICTS = [GREEN, ROSE];
+/** Boards to remember, `cols` wide; `gone` disappears, and `after` is the board without it when the rest change places. */
+const BOARDS = {
+  four: { cols: 2, ink: BLUE, gone: "strawberry", toys: ["sun", "strawberry", "earth", "banana"] },
+  six: { cols: 2, ink: PURPLE, gone: "bolt", toys: ["octopus", "star", "mars", "tree", "gold", "bolt"] },
+  nine: {
+    cols: 3, ink: ROSE, gone: "iron",
+    toys: ["banana", "goldfish", "venus", "raspberry", "iron", "star", "earth", "tree", "sun"],
+    after: ["star", "tree", "banana", "sun", "venus", "goldfish", "iron", "raspberry", "earth"],
+  },
+};
 const SHOWS = {
+  truth: { intro: { toys: ["octopus", "goldfish", "banana"], inks: [BLUE, PURPLE, TEAL] }, outro: { toys: ["goldfish", "banana", "octopus"], inks: [PURPLE, TEAL, BLUE] } },
+  gone: { intro: { toys: ["earth", "strawberry", "star"], inks: [PURPLE, TEAL, ROSE] }, outro: { toys: ["sun", "octopus", "bolt"], inks: [BLUE, AMBER, PURPLE] } },
   punch: { intro: { toys: ["venus", "banana", "gold"], inks: [PURPLE, ROSE, TEAL] }, outro: { toys: ["venus", "banana", "gold"], inks: [PURPLE, ROSE, TEAL] } },
   duel: { intro: { toys: ["sun", "bolt"], inks: [ROSE, PURPLE] }, outro: { toys: ["bolt", "mars", "tree"], inks: [PURPLE, TEAL, AMBER] } },
   odd: { intro: { toys: ["strawberry", "star", "banana"], inks: [TEAL, PURPLE, ROSE] }, outro: { toys: ["star6", "raspberry", "banana"], inks: [PURPLE, AMBER, TEAL] } },
 };
 /** These look thin from the side, so they only sway. */
-const FLAT = ["banana", "sun", "bolt", "star", "star6", "tree", "gallium"];
+const FLAT = ["octopus", "goldfish", "iron", "banana", "sun", "bolt", "star", "star6", "tree", "gallium"];
 
 // ---- the toys
 function toys(K) {
-  const { scene, gloss, mesh, ball, tube, group, picture } = K;
+  const { scene, gloss, mesh, ball, tube, group, picture, eye } = K;
   const all = {};
   const add = (name, tilt, build) => {
     const root = group(scene);
@@ -151,6 +172,78 @@ function toys(K) {
     tube(it, 0.24, 1, "#9a5a2c", 0, -0.95, 0, 0.17);
     for (const [x, y, z, r] of [[0, 0.62, 0, 0.72], [-0.58, 0.12, 0.1, 0.6], [0.58, 0.12, 0.1, 0.6], [0, 0.1, 0.45, 0.6], [0, 0.1, -0.45, 0.6]]) ball(it, r, r * 0.94, r, "#2fbf4a", x, y, z);
     for (const [x, y, z] of [[-0.42, 0.72, 0.52], [0.36, 0.52, 0.72], [-0.6, 0.12, 0.68], [0.12, -0.02, 1.02], [0.82, 0.12, 0.6], [0.1, 1.08, 0.5]]) ball(it, 0.12, 0.12, 0.12, "#ff3548", x, y, z);
+  });
+
+  /** A limb along `points`, `thick(u)` wide. */
+  const limb = (it, points, thick, color) => {
+    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+    const [long, round] = [70, 20];
+    const geometry = new THREE.TubeGeometry(curve, long, 1, round);
+    const p = geometry.attributes.position;
+    for (let i = 0; i <= long; i++) {
+      const c = curve.getPointAt(i / long);
+      const r = thick(i / long);
+      for (let j = 0; j <= round; j++) {
+        const n = i * (round + 1) + j;
+        p.setXYZ(n, lerp(c.x, p.getX(n), r), lerp(c.y, p.getY(n), r), lerp(c.z, p.getZ(n), r));
+      }
+    }
+    geometry.computeVertexNormals();
+    const end = curve.getPointAt(1);
+    ball(it, thick(1), thick(1), thick(1), color, end.x, end.y, end.z);
+    return mesh(it, geometry, color);
+  };
+  add("octopus", [0.06, 0, 0], (it) => {
+    const [skin, light] = ["#ff5fa2", "#ffc2dc"];
+    const one = group(it, 0, 0.22, 0);
+    ball(one, 0.84, 0.86, 0.78, skin, 0, 0.32, 0);
+    ball(one, 0.66, 0.5, 0.62, skin, 0, -0.34, 0);
+    // four arms in front and four behind, curled up at the ends
+    for (const [side, out, low, back] of [[-1, 1.26, -0.92, 0], [-1, 0.62, -1.3, 0.42], [-1, 1.06, -0.4, -0.35], [-1, 0.95, -1.28, -0.2]]) for (const s of [side, -side]) {
+      const z = back;
+      limb(one, [[s * 0.26, -0.4, z * 0.8], [s * out * 0.6, low * 0.82 - 0.06, z + 0.16], [s * out * 0.98, low, z + 0.16], [s * (out + 0.2), low + 0.26, z + 0.1], [s * (out + 0.02), low + 0.4, z + 0.1], [s * (out - 0.1), low + 0.25, z + 0.12]], (u) => lerp(0.25, 0.075, u ** 0.8), skin);
+      for (let i = 0; i < 3; i++) ball(one, 0.07 - i * 0.012, 0.07 - i * 0.012, 0.04, light, s * out * (0.58 + i * 0.17), low * (0.84 + i * 0.07), z + 0.37 - i * 0.03);
+    }
+    for (const s of [-1, 1]) {
+      eye(one, 0.25, s * 0.3, 0.22, 0.7, "#3a1a6b");
+      ball(one, 0.13, 0.08, 0.05, "#ff2f7d", s * 0.5, -0.12, 0.6);
+    }
+    const smile = limb(one, [[-0.17, -0.1, 0.71], [0, -0.2, 0.73], [0.17, -0.1, 0.71]], () => 0.035, "#7a1148");
+    smile.castShadow = false;
+    for (const [x, y, r] of [[-0.42, 0.86, 0.11], [0.1, 1.04, 0.09], [0.46, 0.78, 0.13]]) ball(one, r, r, 0.05, light, x, y, 0.42 - (y - 0.78) * 0.9);
+  });
+  add("goldfish", [0.05, 0, 0.06], (it) => {
+    const [gold, fin] = ["#ff8a12", "#ffb62e"];
+    const one = group(it, 0.04, 0, 0);
+    one.scale.setScalar(0.92);
+    ball(one, 0.98, 0.76, 0.5, gold, -0.2, 0, 0);
+    const fan = (points, x, y, z, turn = 0) => {
+      const shape = new THREE.Shape();
+      const [first, ...rest] = points;
+      shape.moveTo(...first);
+      for (const p of rest) {
+        if (p.length === 2) shape.lineTo(...p);
+        else shape.quadraticCurveTo(...p);
+      }
+      shape.closePath();
+      const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 6, curveSegments: 24 });
+      geometry.translate(0, 0, -0.025);
+      const m = mesh(one, geometry, fin, x, y, z);
+      m.rotation.y = turn;
+      return m;
+    };
+    // the tail, the back and the belly
+    fan([[0, 0.14], [0.35, 0.75, 0.92, 0.82], [0.6, 0.36, 0.62, 0], [0.6, -0.36, 0.92, -0.82], [0.35, -0.75, 0, -0.14]], 0.6, 0, 0);
+    fan([[-0.5, 0], [-0.2, 0.62, 0.5, 0.5], [0.3, 0.2, 0.42, -0.12]], -0.14, 0.64, 0);
+    fan([[-0.2, 0], [0, -0.5, 0.42, -0.46], [0.26, -0.2, 0.3, 0.08]], -0.06, -0.66, 0);
+    fan([[0, 0.16], [0.3, 0.2, 0.52, -0.06], [0.3, -0.34, 0, -0.14]], -0.12, -0.2, 0.5, -0.35);
+    for (const [x, y] of [[-0.02, 0.26], [0.28, 0.2], [0.1, 0.04], [0.4, 0], [0.28, -0.2], [0.02, 0.46]]) {
+      const z = 0.5 * Math.sqrt(Math.max(0, 1 - ((x + 0.2) / 0.98) ** 2 - (y / 0.76) ** 2));
+      ball(one, 0.1, 0.12, 0.03, fin, x, y, z).rotation.y = (x + 0.2) * 0.5;
+    }
+    eye(one, 0.21, -0.68, 0.2, 0.34, "#2a3a8a").rotation.y = -0.35;
+    limb(one, [[-1.1, -0.17, 0.2], [-0.98, -0.27, 0.27], [-0.82, -0.25, 0.36]], () => 0.035, "#a8400a");
+    for (const [x, y, r] of [[-1.32, 0.42, 0.1], [-1.22, 0.74, 0.14]]) ball(one, r, r, r, gloss("#ffffff", { emissive: "#bfe9ff", emissiveIntensity: 0.4 }), x, y, 0);
   });
 
   const leafy = gloss("#35c24a");
@@ -374,12 +467,13 @@ export function make(W, H, timeline) {
         it.rotation.y = 0;
       }
       renderer.render(scene, camera);
-      const c = Object.assign(document.createElement("canvas"), { width: 420, height: 420 });
+      const c = Object.assign(document.createElement("canvas"), { width: 840, height: 840 });
       const s = c.getContext("2d");
+      s.scale(2, 2);
       s.imageSmoothingQuality = "high";
       s.shadowColor = "rgba(30,0,70,.35)";
-      s.shadowOffsetX = 12;
-      s.shadowOffsetY = 15;
+      s.shadowOffsetX = 24;
+      s.shadowOffsetY = 30;
       s.translate(210, 210);
       if (flip) s.scale(-1, 1);
       s.drawImage(renderer.domElement, -200, -200, 400, 400);
@@ -503,7 +597,50 @@ export function make(W, H, timeline) {
   const slantOf = (i) => (i % 2 ? 46 : -46);
   const lowOf = (i, n = 3) => (i < n - 1 ? RAILS[n].tops[i + 1] + 60 : H + 60);
   /** The colors that fill the screen when a card ends. */
-  const inkOf = (stage) => (CROWDS[stage.set] ? CROWDS[stage.set].ink : SETS[stage.set].inks[stage.answer]);
+  const inkOf = (stage) => CROWDS[stage.set]?.ink ?? BOARDS[stage.set]?.ink ?? (FACTS[stage.set] ? VERDICTS[stage.answer] : SETS[stage.set].inks[stage.answer]);
+  /** A tick or a cross. */
+  const sign = (right, x, y, size) => card(x, y, size, "#ffffff", 0, () => {
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    for (const [color, wide] of [[DARK, 96], ["#ffffff", 54]]) {
+      g.strokeStyle = color;
+      g.lineWidth = wide;
+      g.beginPath();
+      for (const line of right ? [[[-92, 6], [-26, 74], [98, -72]]] : [[[-74, -74], [74, 74]], [[74, -74], [-74, 74]]]) line.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b)));
+      g.stroke();
+    }
+  });
+  /** Where the fact's toy ends and the two answers begin. */
+  const SPLIT = 1230;
+  /** One of the two answers; `k` goes from its half of the screen to all of it. */
+  const verdict = (i, k, C, rise = 0) => {
+    const edge = [lerp(540, i ? -60 : W + 60, k), lerp(SPLIT, -80, k)];
+    g.save();
+    g.beginPath();
+    g.rect(i ? edge[0] : -60, edge[1] + rise, i ? W + 60 - edge[0] : edge[0] + 60, H + 200);
+    g.clip();
+    g.fillStyle = VERDICTS[i][0];
+    g.fillRect(-60, -200, W + 120, H + 400);
+    burst(lerp(i ? 810 : 270, 540, k), lerp(1480, 985, k), VERDICTS[i][1], C * (k ? 0.5 : 0.25));
+    g.restore();
+  };
+  /** The place of toy number `i` on a board. */
+  const spotOf = (board, i) => {
+    const rows = Math.ceil(board.toys.length / board.cols);
+    const step = Math.min(1000 / board.cols, 1290 / rows);
+    return { x: 540 + ((i % board.cols) - (board.cols - 1) / 2) * step, y: 1068 + (Math.floor(i / board.cols) - (rows - 1) / 2) * step, step };
+  };
+  /** The time runs out along a bar; `rest` is the share that is left. */
+  const bar = (rest, size, hot) => card(540, 1800, size, DARK, 0, () => {
+    g.fillStyle = DARK;
+    g.beginPath();
+    g.roundRect(-400, -30, 800, 60, 30);
+    g.fill();
+    g.fillStyle = hot ? "#ffffff" : SUN;
+    g.beginPath();
+    g.roundRect(-388, -18, Math.max(36, 776 * clamp(rest)), 36, 18);
+    g.fill();
+  });
   const versus = (y, size, C) => card(540, y, size * (1 + 0.05 * Math.sin(C * 7)), DARK, -0.08, () => {
     g.beginPath();
     for (let i = 0; i < 24; i++) {
@@ -528,6 +665,8 @@ export function make(W, H, timeline) {
     const { mode } = stage;
     const left = entry.seconds - t;
     const crowd = CROWDS[stage.set];
+    const fact3 = FACTS[stage.set];
+    const board = BOARDS[stage.set];
     const show = SHOWS[stage.kind];
     const { toys: names, inks } = SETS[stage.set] ?? show[mode] ?? { toys: [], inks: [] };
     const n = inks.length;
@@ -535,7 +674,7 @@ export function make(W, H, timeline) {
     g.clearRect(0, 0, W, H);
     // a new card falls over the colors of the one before
     const before = timeline[timeline.indexOf(entry) - 1]?.world;
-    const fresh = mode === "ask" || mode === "outro";
+    const fresh = mode === "look" || (mode === "ask" && !board) || mode === "outro";
     if (fresh && t < 1.2) {
       if (before.set) stripe(inkOf(before), -80, H + 80, 0, 540, 985, C * 0.5);
       else {
@@ -581,6 +720,59 @@ export function make(W, H, timeline) {
       return out;
     }
 
+    if (board && mode !== "reveal") {
+      // ---- a board to remember, then the same one without a toy
+      const asks = mode === "ask";
+      const swap = asks ? clamp(t / 0.6) : 1;
+      const header = (lines, size) => lines.forEach((s, i) => write(s, 540, 178 + i * 148, fit(s, i ? 156 : 122, 980), i ? PINK : DARK, { size: size(i) }));
+      write(stage.round, 540, 62, 50, "#b9a6e6");
+      header(asks && swap < 0.5 ? before.q : stage.q, (i) => (asks ? (swap < 0.5 ? 1 : spring((t - 0.3) * 1.8 + 0.2 - i * 0.16)) : spring(t * 1.8 + 0.25 - i * 0.16)));
+      stripe(board.ink, asks ? TOP : lerp(H + 60, TOP, ease(t / 0.24)), H + 80, -46, 540, 1060, C * 0.25);
+      const after = asks && swap >= 0.5;
+      const order = after ? (board.after ?? board.toys) : board.toys;
+      order.forEach((name, i) => {
+        const { x, y, step } = spotOf(board, i);
+        const wave = (i % board.cols) + Math.floor(i / board.cols);
+        g.save();
+        g.translate(x, y);
+        if (after && name === board.gone) {
+          // the empty place
+          g.setLineDash([step * 0.13, step * 0.09]);
+          g.lineCap = "round";
+          g.lineWidth = 12;
+          g.strokeStyle = "rgba(255,255,255,.85)";
+          g.beginPath();
+          g.arc(0, 0, step * 0.37, C * 0.5, C * 0.5 + TAU);
+          g.stroke();
+          write("?", 0, 8, step * 0.5 * (1 + 0.07 * Math.sin(C * 8)), SUN, { edge: DARK });
+        } else {
+          const size = step * 1.04 * (asks ? 1 : spring((t - 0.16 - wave * 0.07) * 1.8));
+          g.rotate(Math.sin(C * 2.6 + wave * 0.9) * 0.06);
+          if (size > 1) g.drawImage(stamp(name), -size / 2, -size / 2, size, size);
+        }
+        g.restore();
+      });
+      if (asks && swap < 1) {
+        // a curtain of two colors hides the change
+        const x = lerp(-1500, 1500, swap);
+        for (const [color, shift] of [[SUN, -150], ["#ffffff", 0], [DARK, 150]]) {
+          g.fillStyle = color;
+          g.beginPath();
+          g.moveTo(x + shift - 420, -20);
+          g.lineTo(x + shift + 1320, -20);
+          g.lineTo(x + shift + 1500, H + 20);
+          g.lineTo(x + shift - 240, H + 20);
+          g.fill();
+        }
+      }
+      if (asks) {
+        const on = spring((stage.wait + 0.05 - left) * 3);
+        bar(left / stage.wait, on, left < 1);
+        countdown(165, 1800, left, on * 0.8, stage.wait);
+      } else bar(left / entry.seconds, spring((t - 0.5) * 2), left < 1);
+      return out;
+    }
+
     // ---- the question over its three stripes
     const asking = mode === "ask";
     const last = left < 1.02 && asking;
@@ -619,6 +811,26 @@ export function make(W, H, timeline) {
       }
       return out;
     }
+    if (fact3 && asking) {
+      // ---- true or false: the toy, and the two answers below it
+      const beat = left < 3 ? 0.05 * clamp(1 - ((3 - left) % 1) * 4) : 0;
+      stripe(fact3.ink, TOP, SPLIT + 80, -46, 540, 820, C * 0.25, (1 - ease((t - 0.08) / 0.26)) * -(W + 80));
+      toy(fact3.toy, 540, 830 + Math.sin(C * 3) * 12, 900 * spring((t - 0.2) * 1.6) * (1 + beat), sway(C, 0));
+      for (const i of [0, 1]) {
+        const since = t - 0.35 - i * 0.16;
+        verdict(i, 0, C, (1 - ease(since / 0.24)) * 800);
+        const size = spring((since - 0.12) * 1.7) * (1 + beat);
+        const x = i ? 800 : 280;
+        sign(!i, x, 1452, size * 1.05);
+        write(stage.opts[i], x, 1655, fit(stage.opts[i], 118, 400), "#ffffff", { edge: DARK, size, wide: 0.26 });
+      }
+      g.fillStyle = "#ffffff";
+      g.fillRect(0, SPLIT - 9, W * ease((t - 0.4) / 0.3), 18);
+      g.fillRect(531, SPLIT, 18, (H - SPLIT) * ease((t - 0.55) / 0.3));
+      const on = (3.05 - left) * 3;
+      if (on > 0) countdown(540, SPLIT, left, spring(on) * 1.3);
+      return out;
+    }
     const swell = asking && left < 3 ? 0.05 * clamp(1 - ((3 - left) % 1) * 4) : 0;
     inks.forEach((ink, i) => {
       const { x, y, words, lean } = place(i, n);
@@ -639,7 +851,7 @@ export function make(W, H, timeline) {
 
     // ---- the right stripe bursts over everything
     const win = stage.answer;
-    const from = crowd ? seat(crowd, crowd.at) : place(win, n);
+    const from = crowd ? seat(crowd, crowd.at) : board ? spotOf(board, (board.after ?? board.toys).indexOf(board.gone)) : fact3 ? { x: 540, y: 830 } : place(win, n);
     // in a crowd the odd one is pointed out first
     const held = crowd ? 0.95 : 0;
     const k = ease((t - held) / 0.34);
@@ -668,6 +880,17 @@ export function make(W, H, timeline) {
         g.stroke();
         g.globalAlpha = 1;
       }
+    } else if (board) {
+      stripe(board.ink, lerp(TOP, -80, ease(t / 0.2)), H + 80, -46, ...spot, C * 0.5);
+      (board.after ?? board.toys).forEach((name, i) => {
+        const { x, y, step } = spotOf(board, i);
+        const size = step * 1.04 * (1 - ease((t - i * 0.015) / 0.26));
+        if (name !== board.gone && size > 1) g.drawImage(stamp(name), x - size / 2, y - size / 2, size, size);
+      });
+    } else if (fact3) {
+      stripe(fact3.ink, lerp(TOP, -80, ease(t / 0.2)), H + 80, -46, ...spot, C * 0.5);
+      if (k < 0.99) verdict(1 - win, 0, C);
+      verdict(win, k, C);
     } else stripe(inks[win], lerp(tops[win], -80, k), lerp(lowOf(win, n), H + 80, k), slantOf(win), ...spot, C * 0.5);
     g.strokeStyle = "#ffffff";
     for (const wait of [0.08, 0.22]) {
@@ -679,11 +902,12 @@ export function make(W, H, timeline) {
       g.stroke();
     }
     confetti(t - held - 0.16);
-    const name = crowd ? crowd.odd : names[win];
-    const full = { mercury: 1000, venus: 1080, mars: 1080, banana: 1150, gold: 1080, gallium: 1080 }[name] ?? 1060;
+    const name = crowd?.odd ?? board?.gone ?? fact3?.toy ?? names[win];
+    const full = { mercury: 1000, venus: 1080, mars: 1080, banana: 1150, gold: 1080, gallium: 1080, goldfish: 1000 }[name] ?? 1060;
     const melting = name === "gallium" ? ease((t - 0.45) / 1.5) : 0;
     const bounce = Math.abs(Math.sin(C * 4.2)) * 34 * ease((t - held - 0.6) / 0.4) * (name === "gallium" ? 0 : 1);
-    toy(name, spot[0], spot[1] - bounce, lerp(crowd ? from.step * crowd.size * 1.15 : wide, full, k) + (spring((t - held) * 1.5) - 1) * 180 * k, { flip: crowd?.flip, turn: name === "gallium" ? 0.35 * Math.sin(C) : FLAT.includes(name) ? Math.sin(C * 2) * 0.45 * k : C * 1.1, tilt: Math.sin(C * 2.6) * 0.07 * (1 - melting), melting });
+    toy(name, spot[0], spot[1] - bounce, lerp(crowd ? from.step * crowd.size * 1.15 : board ? from.step * 0.5 : fact3 ? 900 : wide, full, k) + (spring((t - held) * 1.5) - 1) * 180 * k, { flip: crowd?.flip, turn: name === "gallium" ? 0.35 * Math.sin(C) : FLAT.includes(name) ? Math.sin(C * 2) * 0.45 * k : C * 1.1, tilt: Math.sin(C * 2.6) * 0.07 * (1 - melting), melting });
+    if (fact3) sign(!win, 872, 1270, spring((t - 0.45) * 1.5) * 1.15);
     const [word, ...fact] = stage.fact;
     write(word, 540, 290, fit(word, 250, 940), SUN, { edge: DARK, size: lerp(2.2, 1, ease((t - 0.08) / 0.16)) * (t > 0.08 ? 1 : 0) + 0.04 * Math.sin(C * 6), tilt: -0.03 });
     const px = Math.min(...fact.map((s) => fit(s, 84, 840)));

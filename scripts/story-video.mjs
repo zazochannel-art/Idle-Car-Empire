@@ -5,7 +5,7 @@
 //   node scripts/story-video.mjs            writes e2e-results/story/idle-car-empire-story-ru.mp4
 //   STORY_LANG=en node scripts/story-video.mjs      the English one, -en.mp4
 //   STORY=sleep|rival node scripts/story-video.mjs  the other stories, idle-car-empire-story-<name>-<lang>.mp4
-//   STORY=punch|duel|odd ...               quizzes in loud stripes of color (scripts/story-punch.js)
+//   STORY=punch|duel|odd|truth|gone ...    quizzes in loud stripes of color (scripts/story-punch.js)
 //   STILLS=1 node scripts/story-video.mjs   only e2e-results/story/stills-ru.png, one picture per scene
 //   STILLS=1.5,4,9 ...                      the same, at these seconds
 // CHROMIUM_PATH: a Chrome or Edge on this machine.
@@ -394,8 +394,61 @@ const ODD_WORDS = {
   ru: { ...PUNCH_WORDS.ru, head: ["НАЙДИ", "ЛИШНЕЕ!"], rows: [["3", "УРОВНЯ"], ["5", "СЕКУНД"], ["3 / 3", "СМОЖЕШЬ?"]], scores: [["3 / 3", "ЗОРКИЙ ГЛАЗ!"], ["2 / 3", "СИЛЬНО!"], ["0–1", "ЕЩЁ РАЗ!"]], hook: "Найди лишнее! Три уровня, по пять секунд. Последний самый сложный!" },
 };
 STORIES.odd = punchScenes("odd", ODD, ODD_WORDS[STORY_LANG], 5);
+
+// true or false, with one popular myth (sources: smithsonianmag.com for the octopus, livescience.com for the goldfish, mcgill.ca/oss for the banana)
+const VERDICT = { en: ["TRUE", "FALSE"], ru: ["ПРАВДА", "ЛОЖЬ"] };
+const TRUTHS = [
+  {
+    set: "hearts", answer: 0,
+    en: { q: ["AN OCTOPUS HAS", "THREE HEARTS"], opts: VERDICT.en, fact: ["TRUE!", "THREE HEARTS", "AND BLUE BLOOD"], ask: "Fact one. An octopus has three hearts.", tell: "True! Three hearts, and its blood is blue." },
+    ru: { q: ["У ОСЬМИНОГА", "ТРИ СЕРДЦА"], opts: VERDICT.ru, fact: ["ПРАВДА!", "ТРИ СЕРДЦА", "И ГОЛУБАЯ КРОВЬ"], ask: "Факт первый. У осьминога три сердца.", tell: "Правда! Три сердца, а кровь голубая." },
+  },
+  {
+    set: "memory", answer: 1,
+    en: { q: ["A GOLDFISH REMEMBERS", "ONLY 3 SECONDS"], opts: VERDICT.en, fact: ["FALSE!", "A GOLDFISH REMEMBERS", "FOR MONTHS"], ask: "Fact two. A goldfish remembers only the last three seconds.", tell: "False! It's a myth. A goldfish can remember things for months." },
+    ru: { q: ["ПАМЯТЬ ЗОЛОТОЙ РЫБКИ", "ТОЛЬКО 3 СЕКУНДЫ"], opts: VERDICT.ru, fact: ["ЛОЖЬ!", "ЗОЛОТАЯ РЫБКА ПОМНИТ", "МЕСЯЦАМИ"], ask: "Факт второй. Золотая рыбка помнит только три секунды.", tell: "Ложь! Это миф. Золотая рыбка помнит месяцами." },
+  },
+  {
+    set: "rays", answer: 0,
+    en: { q: ["BANANAS ARE", "RADIOACTIVE"], opts: VERDICT.en, fact: ["TRUE!", "JUST A TINY BIT,", "SAFE TO EAT"], ask: "Last one. Bananas are radioactive.", tell: "True! But only a tiny bit, so they are safe to eat." },
+    ru: { q: ["БАНАНЫ", "РАДИОАКТИВНЫ"], opts: VERDICT.ru, fact: ["ПРАВДА!", "НО СОВСЕМ ЧУТЬ-ЧУТЬ,", "ЕСТЬ БЕЗОПАСНО"], ask: "Последний факт. Бананы радиоактивны.", tell: "Правда! Но совсем чуть-чуть, так что есть их безопасно." },
+  },
+];
+const TRUTH_WORDS = {
+  en: { ...PUNCH_WORDS.en, head: ["TRUE", "OR FALSE?"], rows: [["3", "FACTS"], ["3", "SECONDS"], ["3 / 3", "CAN YOU?"]], hook: "True or false? Three facts, three seconds each. The last one will surprise you!" },
+  ru: { ...PUNCH_WORDS.ru, head: ["ПРАВДА", "ИЛИ ЛОЖЬ?"], rows: [["3", "ФАКТА"], ["3", "СЕКУНДЫ"], ["3 / 3", "СМОЖЕШЬ?"]], hook: "Правда или ложь? Три факта, по три секунды. Последний тебя удивит!" },
+};
+STORIES.truth = punchScenes("truth", TRUTHS, TRUTH_WORDS[STORY_LANG]);
+
+// a board to remember for `look` seconds more than the voice, then one toy is gone
+const GONE = [
+  {
+    set: "four", look: 1.8,
+    en: { see: ["LEVEL 1: EASY", "REMEMBER!"], seeSay: "Level one. Remember everything!", q: ["LOOK CLOSELY", "WHAT IS GONE?"], fact: ["STRAWBERRY!", "IT WAS AT", "THE TOP RIGHT"], ask: "What is gone?", tell: "The strawberry! That was easy." },
+    ru: { see: ["УРОВЕНЬ 1: ЛЕГКО", "ЗАПОМИНАЙ!"], seeSay: "Первый уровень. Запоминай!", q: ["СМОТРИ ВНИМАТЕЛЬНО", "ЧТО ПРОПАЛО?"], fact: ["КЛУБНИКА!", "ОНА БЫЛА", "СПРАВА ВВЕРХУ"], ask: "Что пропало?", tell: "Клубника! Это было легко." },
+  },
+  {
+    set: "six", look: 2.4,
+    en: { see: ["LEVEL 2: TRICKY", "REMEMBER!"], seeSay: "Level two. Now there are six!", q: ["LOOK CLOSELY", "WHAT IS GONE?"], fact: ["LIGHTNING!", "IT WAS AT THE", "BOTTOM RIGHT"], ask: "What is gone?", tell: "The lightning bolt! Did you spot it?" },
+    ru: { see: ["УРОВЕНЬ 2: СЛОЖНЕЕ", "ЗАПОМИНАЙ!"], seeSay: "Второй уровень. Теперь их шесть!", q: ["СМОТРИ ВНИМАТЕЛЬНО", "ЧТО ПРОПАЛО?"], fact: ["МОЛНИЯ!", "ОНА БЫЛА", "СПРАВА ВНИЗУ"], ask: "Что пропало?", tell: "Молния! Она была справа внизу." },
+  },
+  {
+    set: "nine", look: 3.2,
+    en: { see: ["LEVEL 3: HARD", "REMEMBER!"], seeSay: "Level three. Nine at once!", q: ["THEY MOVED!", "WHAT IS GONE?"], fact: ["HORSESHOE!", "IT WAS RIGHT", "IN THE MIDDLE"], ask: "They moved! What is gone?", tell: "The horseshoe! It was right in the middle." },
+    ru: { see: ["УРОВЕНЬ 3: СЛОЖНО", "ЗАПОМИНАЙ!"], seeSay: "Третий уровень. Сразу девять!", q: ["ВСЕ ПОМЕНЯЛИСЬ!", "ЧТО ПРОПАЛО?"], fact: ["ПОДКОВА!", "ОНА БЫЛА", "В САМОМ ЦЕНТРЕ"], ask: "Все поменялись местами! Что пропало?", tell: "Подкова! Она была в самом центре." },
+  },
+];
+const GONE_WORDS = {
+  en: { ...PUNCH_WORDS.en, head: ["MEMORY TEST", "WHAT IS GONE?"], rows: [["3", "LEVELS"], ["1", "IS GONE"], ["3 / 3", "CAN YOU?"]], scores: [["3 / 3", "SUPER MEMORY!"], ["2 / 3", "STRONG!"], ["0–1", "TRY AGAIN"]], hook: "Test your memory! Something disappears. Can you pass all three levels?" },
+  ru: { ...PUNCH_WORDS.ru, head: ["ТЕСТ НА ПАМЯТЬ", "ЧТО ПРОПАЛО?"], rows: [["3", "УРОВНЯ"], ["1", "ПРОПАДЁТ"], ["3 / 3", "СМОЖЕШЬ?"]], scores: [["3 / 3", "СУПЕРПАМЯТЬ!"], ["2 / 3", "СИЛЬНО!"], ["0–1", "ЕЩЁ РАЗ!"]], hook: "Проверь свою память! Один предмет пропадёт. Пройдёшь все три уровня?" },
+};
+STORIES.gone = punchScenes("gone", GONE, GONE_WORDS[STORY_LANG]).flatMap((s) => {
+  if (s.world.mode !== "ask") return s;
+  const { look, [STORY_LANG]: c } = GONE.find((r) => r.set === s.world.set);
+  return [{ ...s, say: c.seeSay, en: c.seeSay, tail: look, ticks: 0, world: { ...s.world, mode: "look", q: c.see } }, { ...s, sfx: "whoosh", cut: false }];
+});
 /** The file with the 3D pictures of a story. */
-const PICTURES = { duel: "punch", odd: "punch" }[STORY] ?? STORY;
+const PICTURES = { duel: "punch", odd: "punch", truth: "punch", gone: "punch" }[STORY] ?? STORY;
 
 // a bedtime story, nothing to do with the game: a lighthouse that is afraid of the dark
 // (scripts/story-tale.js; its music comes from scripts/story-score.py)
