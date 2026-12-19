@@ -603,7 +603,7 @@
         // the countdown in the last three seconds
         const left = scene.seconds - t;
         if (left <= 3.05 && left > 0) {
-          const n = Math.ceil(left - 0.02);
+          const n = Math.min(3, Math.ceil(left - 0.02));
           const frac = left - Math.floor(left - 0.001);
           const grow = 1 + 0.3 * Math.max(0, frac - 0.75) / 0.25;
           const hot = n === 1 ? "#ff3d57" : n === 2 ? "#ffb81c" : "#31e08a";
