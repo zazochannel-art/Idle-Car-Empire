@@ -34,6 +34,9 @@ const AGENT = "IdleCarEmpireQuiz/1.0 (https://github.com/zazochannel-art/idle-ca
 for (const dir of ["photos", "voice", "cards", "clips", "sfx", "stills"]) mkdirSync(join(WORK, dir), { recursive: true });
 const ff = (...args) => execFileSync(FFMPEG, ["-y", "-hide_banner", "-loglevel", "error", ...args], { stdio: "inherit" });
 
+// The fact box keeps its two lines: a longer line gets a smaller font, so it never wraps onto the photo.
+const factSize = (car) => Math.min(36, Math.floor((36 * 32) / Math.max(...car.fact.map((f) => f.length))));
+
 // ---- the photos, with their authors and licenses
 async function photos() {
   const credits = [];
@@ -50,9 +53,15 @@ async function photos() {
       writeFileSync(out, Buffer.from(await res.arrayBuffer()));
       const m = ii.extmetadata ?? {};
       const plain = (v) => (v?.value ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-      writeFileSync(meta, JSON.stringify({ file: car.file, page: ii.descriptionurl, author: plain(m.Artist) || "unknown", license: plain(m.LicenseShortName) || "see page" }, null, 1));
+      writeFileSync(meta, JSON.stringify({ file: car.file, page: ii.descriptionurl, id: info.pageid, author: plain(m.Artist) || "unknown", license: plain(m.LicenseShortName) || "see page" }, null, 1));
     }
-    credits.push(JSON.parse(readFileSync(meta, "utf8")));
+    const credit = JSON.parse(readFileSync(meta, "utf8"));
+    if (!credit.id) { // saved by an older run: look up the page id for the short link
+      const api = `https://commons.wikimedia.org/w/api.php?action=query&format=json&titles=${encodeURIComponent("File:" + car.file)}`;
+      credit.id = Object.values((await (await fetch(api, { headers: { "User-Agent": AGENT } })).json()).query.pages)[0].pageid;
+      writeFileSync(meta, JSON.stringify(credit, null, 1));
+    }
+    credits.push(credit);
   }
   return credits;
 }
@@ -212,7 +221,7 @@ function card(kind, o = {}) {
       .count{position:absolute;left:1036px;top:120px;width:190px;height:190px;border-radius:50%;background:conic-gradient(#ffd21f ${(ring / WAIT) * 360}deg, #2b0a6b 0);display:flex;align-items:center;justify-content:center;box-shadow:8px 8px 0 rgba(43,10,107,.5)}
       .count b{width:150px;height:150px;border-radius:50%;background:#2b0a6b;color:#fff;font-size:88px;display:flex;align-items:center;justify-content:center}
       .name{position:absolute;left:60px;top:880px;width:1060px;text-align:center;font-size:${car.name.length > 20 ? 62 : car.name.length > 16 ? 72 : 92}px;line-height:1.05;text-wrap:balance}
-      .fact{position:absolute;left:150px;top:60px;width:880px;background:#fff;padding:18px 30px;text-align:center;font-size:36px;line-height:1.2;box-shadow:10px 10px 0 #2b0a6b;transform:rotate(-1.5deg)}
+      .fact{position:absolute;left:150px;top:60px;width:880px;background:#fff;padding:18px 30px;text-align:center;white-space:nowrap;font-size:${factSize(car)}px;line-height:1.2;box-shadow:10px 10px 0 #2b0a6b;transform:rotate(-1.5deg)}
     </style>
     <div class="left"></div>${reveal ? `<div class="conf">${confetti(46, o.i + 3)}</div>` : ""}<div class="right"></div>
     <div class="frame" style="left:80px;top:${reveal ? 210 : 160}px;width:1000px;height:${reveal ? 630 : 700}px;transform:rotate(-2deg)"><img src="${photo(o.i)}"></div>
@@ -343,7 +352,7 @@ page = await browser.newPage({ viewport: { width: W, height: H } });
 if (STILLS) {
   rmSync(join(WORK, "stills"), { recursive: true, force: true });
   mkdirSync(join(WORK, "stills"));
-  const shots = [["title"], ["rules"], ["level", { l: 1 }], ["ask", { i: 5, left: 7 }], ["reveal", { i: 5 }], ["ask", { i: 0, left: 10 }], ["reveal", { i: 0 }], ["halfway"], ["score"], ["end"]];
+  const shots = [["title"], ["rules"], ["level", { l: 1 }], ["ask", { i: 5, left: 7 }], ["reveal", { i: 5 }], ["ask", { i: 0, left: 10 }], ["reveal", { i: 0 }], ["reveal", { i: 3 }], ["reveal", { i: 21 }], ["reveal", { i: 23 }], ["halfway"], ["score"], ["end"]];
   for (const [k, [kind, o]] of shots.entries()) {
     const f = await draw(`still-${k}`, kind, o);
     writeFileSync(join(WORK, "stills", `${k}-${kind}.png`), readFileSync(f));
@@ -393,9 +402,11 @@ Subscribe to ${CHANNEL} for a new quiz every week.
 #classiccars #carquiz #trivia #quiz #nostalgia
 
 Voice: AI-generated (Supertonic 3). Photos: Wikimedia Commons, free licenses:
-${credits.map((c, i) => `${i + 1}. ${CARS[i].name} – "${c.file}" by ${c.author}, ${c.license} – ${c.page}`).join("\n")}
+${credits.map((c, i) => `${i + 1}. ${CARS[i].name}: ${c.author.length > 40 ? c.author.slice(0, 38) + "…" : c.author}, ${c.license}, ${c.id ? "commons.wikimedia.org/?curid=" + c.id : c.page}`).join("\n")}
 `;
 writeFileSync(join(WORK, "description.txt"), description);
+// YouTube refuses a description over 5000 characters
+if (description.length > 5000) console.warn(`description is ${description.length} characters, over YouTube's 5000`);
 writeFileSync(join(WORK, "title.txt"), TITLE + "\n");
 console.log(`quiz: ${final}, ${stamp(at)} (${at.toFixed(1)} s)`);
 console.log(readdirSync(WORK).join(" "));

@@ -166,7 +166,7 @@ export const CARS = [
     tell: "The 1961 Lincoln Continental! Its back doors open the other way, the famous suicide doors. President Kennedy rode in a 1961 Continental convertible.",
   },
   {
-    file: "GT40 at Goodwood.jpg", name: "FORD GT40", year: "1964–1969",
+    file: "1966 Ford GT40 Mk I.jpg", name: "FORD GT40", year: "1964–1969",
     opts: ["FORD GT40", "FERRARI 330 P4", "CHAPARRAL 2"], answer: 0,
     fact: ["ONLY 40 INCHES TALL.", "IT BEAT FERRARI AT LE MANS IN 1966"],
     tell: "The Ford GT40! It was named for its height, just forty inches. It beat Ferrari at Le Mans in 1966, and won four years in a row.",
