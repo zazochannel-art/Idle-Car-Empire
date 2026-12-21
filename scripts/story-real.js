@@ -46,6 +46,15 @@ const KINDS = {
     "float n = rough4(p, 0.8); float low = smoothstep(-0.55, -0.95, p.y + n * 0.5); vec2 k = cells(p * 2.1); float scar = smoothstep(0.03, 0.0, abs(layer(p * vec3(1.0, 2.6, 0.5), 1.1))) * smoothstep(0.05, 0.3, layer(p, 0.6)); c *= 1.0 + n * 0.8; c = mix(c, vec3(0.62, 0.72, 0.8), smoothstep(0.2, 0.07, k.x) * step(0.45, k.y) * 0.5); c = mix(c, vec3(0.7, 0.78, 0.85), scar * 0.35); float fold = abs(sin(p.x * 5.2 + sin(p.z * 0.5) * 0.25)); c = mix(c, uOther * (1.0 - 0.45 * pow(1.0 - fold, 3.0)), low); r = clamp(r + n * 0.35, 0.1, 1.0);",
   ],
   star: ["return rough4(p, 5.0) * 0.4 + (0.5 - cells(p * 21.0).x) * 0.28 * clamp(1.6 - foot * 21.0, 0.0, 1.0);", "float n = rough4(p, 4.0); float tip = smoothstep(0.35, 0.95, length(p.xy)); c = mix(c, uOther, clamp(tip * 0.75 + n * 0.9, 0.0, 1.0)); vec2 k = cells(p * 11.0); c = mix(c, uOther * 0.8, smoothstep(0.22, 0.1, k.x) * step(0.72, k.y) * 0.55); r = clamp(r + n * 0.4, 0.15, 1.0);"],
+  // feathers that lie over each other like tiles, each with its own shade
+  plume: [
+    "vec3 q = p * vec3(14.0, 22.0, 14.0); vec2 k = cells(q); float fine = clamp(1.6 - foot * 22.0, 0.0, 1.0); return (0.5 - k.x) * 0.4 * fine + rough4(p, 4.0) * 0.35 + layer(p * vec3(1.0, 0.25, 1.0), 80.0) * 0.12;",
+    "vec2 k = cells(p * vec3(14.0, 22.0, 14.0)); c *= 1.0 + (k.y - 0.5) * 0.14 + rough4(p, 3.0) * 0.22 - smoothstep(0.32, 0.6, k.x) * 0.1; r = clamp(r + (k.y - 0.5) * 0.2, 0.3, 1.0);",
+  ],
+  // soft fur, many fine hairs that go one way
+  fuzz: ["return rough4(p * vec3(1.0, 1.0, 0.3), 26.0) * 0.6 + rough4(p, 5.0) * 0.4;", "c *= 1.0 + rough4(p, 4.0) * 0.16 + layer(p * vec3(1.0, 1.0, 0.3), 55.0) * 0.14; r = clamp(r + layer(p, 30.0) * 0.3, 0.4, 1.0);"],
+  // wet, smooth skin of a big sea animal
+  rubber: ["return rough4(p, 1.5) * 0.3 + rough4(p, 11.0) * 0.12;", "c *= 1.0 + rough4(p, 2.0) * 0.16; r = clamp(r + rough4(p, 3.0) * 0.25, 0.15, 1.0);"],
   vapor: ["return rough4(p, 1.1);", "c *= 1.0 + rough4(p, 1.0) * 0.16;"],
   // craters, big and small, but a calm face
   moon: [
@@ -269,7 +278,7 @@ const MOUTHS = {
  * A face on a body: eyes with lids that look around, brows of hair, and one mouth that takes every shape.
  * `lid` is the skin of the lids, `bend` how fast the body curves away behind the mouth.
  */
-export function realFace(parent, { size, gap, mouthY, eyeZ, mouthZ, iris, brow, lid, lips = lid, bend = 0, lip = size, bushy = 1 }) {
+export function realFace(parent, { size, gap, mouthY, eyeZ, mouthZ, iris, brow, lid, lips = lid, bend = 0, lip = size, bushy = 1, teeth = true }) {
   const group = (p, x = 0, y = 0, z = 0) => {
     const it = new THREE.Group();
     it.position.set(x, y, z);
@@ -342,9 +351,9 @@ export function realFace(parent, { size, gap, mouthY, eyeZ, mouthZ, iris, brow, 
     const lift0 = u * 0.035;
     inside.shape((x, r) => [x * w, lerp(top(x), low(x), r), back(x) + lift0]);
     const tall = (x) => Math.min(u * 0.2, (top(x) - low(x)) * (m.clench ? 0.5 : 0.36));
-    upperTeeth.mesh.visible = gape > u * 0.12;
+    upperTeeth.mesh.visible = teeth && gape > u * 0.12;
     upperTeeth.shape((x, r) => [x * w * 0.95, top(x * 0.95) - tall(x * 0.95) * r, back(x) + lift0 + u * 0.03 * Math.sin(r * 2.4 + 0.5)]);
-    lowerTeeth.mesh.visible = !!m.clench;
+    lowerTeeth.mesh.visible = teeth && !!m.clench;
     if (m.clench) lowerTeeth.shape((x, r) => [x * w * 0.95, low(x * 0.95) + tall(x * 0.95) * (1 - r), back(x) + lift0 + u * 0.028 * Math.sin(r * 2.4 + 0.4)]);
     tongue.mesh.visible = !m.clench && gape > u * 0.16;
     tongue.shape((x, r) => {

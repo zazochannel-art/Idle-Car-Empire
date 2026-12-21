@@ -4,7 +4,7 @@
 // Every scene is one shot; the picture depends only on the clock it is given.
 import * as THREE from "three";
 import { clamp, DAY, ease, hash, kit, lerp, spring, TAU } from "./story-kit.js";
-import { dress, lump, real, realFace } from "./story-real.js";
+import { dress, hairOf, lump, real, realFace, tuft } from "./story-real.js";
 
 export { load, score } from "./story-button-score.js";
 
@@ -59,10 +59,12 @@ export function make(W, H, timeline) {
   const snow = new THREE.MeshStandardMaterial({ color: "#f5fbff", roughness: 0.92 });
   const ice = new THREE.MeshPhysicalMaterial({ color: "#bdeeff", roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, emissive: "#46b6e6", emissiveIntensity: 0.12, sheen: 0.4, sheenColor: new THREE.Color("#ffffff") });
   const sea = real("water", "#1f9fe0", { roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, bump: 0.035, scale: 0.6 });
-  const navy = new THREE.MeshPhysicalMaterial({ color: "#27365f", roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.25, sheen: 0.5, sheenColor: new THREE.Color("#8fa8ff") });
-  const belly = new THREE.MeshPhysicalMaterial({ color: "#fbfdff", roughness: 0.55, sheen: 0.8, sheenColor: new THREE.Color("#ffffff") });
-  const orange = new THREE.MeshPhysicalMaterial({ color: "#ff9a1f", roughness: 0.35, clearcoat: 0.8 });
-  const fur = new THREE.MeshPhysicalMaterial({ color: "#f3f5fb", roughness: 0.75, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color("#ffffff") });
+  // feathers and fur with a surface of their own, not plastic
+  const navy = real("plume", "#1d2538", { roughness: 0.62, sheen: 0.7, sheenRoughness: 0.35, sheenColor: new THREE.Color("#7f93c8"), bump: 0.006, scale: 2.4 });
+  const belly = real("plume", "#f7f8fa", { roughness: 0.7, sheen: 0.9, sheenColor: new THREE.Color("#ffffff"), bump: 0.005, scale: 2.4 });
+  const orange = new THREE.MeshPhysicalMaterial({ color: "#ff6a1f", roughness: 0.4, clearcoat: 0.5, clearcoatRoughness: 0.3 });
+  const toes = real("leather", "#f2894a", { roughness: 0.6, bump: 0.02, scale: 3 });
+  const fur = real("fuzz", "#eef1f7", { roughness: 0.85, sheen: 1, sheenRoughness: 0.45, sheenColor: new THREE.Color("#ffffff"), bump: 0.008, scale: 1.4 });
   const plume = new THREE.MeshPhysicalMaterial({ color: "#bcd6ff", roughness: 0.6, sheen: 1, sheenColor: new THREE.Color("#ffffff") });
   const feather = new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.6, sheen: 1, sheenColor: new THREE.Color("#dff4ff") });
 
@@ -296,18 +298,37 @@ export function make(W, H, timeline) {
   const penguin = ({ size = 1, scarf = null, iris = "#3a8fd8" } = {}) => {
     const root = group(scene);
     const body = group(root);
-    ball(body, 0.66, 0.82, 0.58, navy, 0, 0.88, -0.04);
-    ball(body, 0.54, 0.7, 0.42, belly, 0, 0.82, 0.2);
-    for (const d of [-1, 1]) ball(body, 0.2, 0.07, 0.3, orange, d * 0.24, 0.06, 0.2);
-    const head = group(body, 0, 1.72, 0);
-    ball(head, 0.5, 0.47, 0.47, navy, 0, 0, 0);
-    ball(head, 0.4, 0.34, 0.27, belly, 0, -0.05, 0.25);
-    const beak = mesh(head, new THREE.ConeGeometry(0.1, 0.28, 20), orange, 0, -0.1, 0.56);
+    ball(body, 0.64, 0.86, 0.58, navy, 0, 0.88, -0.05);
+    ball(body, 0.54, 0.74, 0.44, belly, 0, 0.8, 0.17);
+    ball(body, 0.44, 0.36, 0.42, navy, 0, 1.5, -0.02);
+    for (const d of [-1, 1]) {
+      const foot = group(body, d * 0.24, 0.05, 0.16);
+      foot.rotation.y = d * 0.25;
+      ball(foot, 0.15, 0.04, 0.16, toes, 0, 0, 0.06);
+      for (const k of [-1, 0, 1]) {
+        const toe = ball(foot, 0.045, 0.04, 0.17, toes, k * 0.09, 0.005, 0.16);
+        toe.rotation.y = k * 0.35;
+        ball(foot, 0.018, 0.018, 0.04, "#2a2a30", k * 0.13, 0, 0.32 - Math.abs(k) * 0.02);
+      }
+    }
+    const head = group(body, 0, 1.7, 0.02);
+    ball(head, 0.44, 0.42, 0.45, navy, 0, 0, 0);
+    // the white band from eye to eye over the top of the head
+    for (const d of [-1, 1]) {
+      const band = ball(head, 0.17, 0.08, 0.13, belly, d * 0.22, 0.24, 0.27);
+      band.rotation.set(-0.7, 0, -d * 0.55);
+    }
+    const crown = ball(head, 0.22, 0.06, 0.12, belly, 0, 0.36, 0.17);
+    crown.rotation.x = -0.9;
+    const beak = mesh(head, new THREE.ConeGeometry(0.085, 0.38, 20), orange, 0, -0.1, 0.58);
     beak.rotation.x = Math.PI / 2;
+    beak.scale.set(1, 1, 0.8);
+    const tip = mesh(head, new THREE.ConeGeometry(0.035, 0.1, 14), "#24242c", 0, -0.1, 0.76);
+    tip.rotation.x = Math.PI / 2;
     const cap = ball(head, 0.42, 0.22, 0.42, snow, 0, 0.4, 0);
     const flippers = [-1, 1].map((d) => {
       const f = group(body, d * 0.6, 1.28, 0);
-      const fin = ball(f, 0.12, 0.5, 0.27, navy, d * 0.06, -0.42, 0);
+      const fin = ball(f, 0.07, 0.56, 0.22, navy, d * 0.04, -0.46, 0);
       fin.rotation.z = d * 0.12;
       // the big wings of feathers, for the second try
       const wing = group(f);
@@ -334,25 +355,26 @@ export function make(W, H, timeline) {
         rope.rotation.z = d * 0.2;
       }
     }
-    const setFace = realFace(group(head, 0, 0.1, 0), { size: 0.19, gap: 0.19, mouthY: -0.39, eyeZ: 0.47, mouthZ: 0.5, iris, brow: "#151a2e", lid: navy, lips: orange, lip: 0.27, bend: 0.3 });
+    const setFace = realFace(group(head, 0, 0.1, 0), { size: 0.13, gap: 0.2, mouthY: -0.3, eyeZ: 0.36, mouthZ: 0.47, iris, brow: "#1d2538", lid: navy, lips: orange, lip: 0.2, bend: 0.35, bushy: 0.3, teeth: false });
     dress(root);
     root.scale.setScalar(size);
     return { root, body, head, flippers, cap, sail, setFace };
   };
-  const button = penguin({ scarf: "#ff3355", iris: "#2f8be0" });
-  const colony = COLONY.map(([x, z, size], i) => ({ x, z, i, ...penguin({ size: size * 0.95, iris: ["#5a3a1e", "#2d7a3a", "#3a5ad8"][i % 3] }) }));
+  const button = penguin({ scarf: "#ff3355", iris: "#5a3a22" });
+  const colony = COLONY.map(([x, z, size], i) => ({ x, z, i, ...penguin({ size: size * 0.95, iris: ["#3a2414", "#4a2e1a", "#2e2018"][i % 3] }) }));
 
   /** A gull; Chika has a pink bow. */
   const gull = (bow) => {
     const root = group(scene);
     const body = group(root);
-    const white = new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.5, sheen: 1, sheenColor: new THREE.Color("#e6f4ff") });
-    const grey = new THREE.MeshPhysicalMaterial({ color: "#9fb0c8", roughness: 0.5, sheen: 0.6 });
+    const white = real("plume", "#fbfcfd", { roughness: 0.65, sheen: 1, sheenColor: new THREE.Color("#e6f4ff"), bump: 0.005, scale: 3.4 });
+    const grey = real("plume", "#a3afc0", { roughness: 0.6, sheen: 0.6, bump: 0.006, scale: 3.4 });
     ball(body, 0.34, 0.3, 0.62, white, 0, 0, 0);
     const head = group(body, 0, 0.22, 0.5);
     ball(head, 0.26, 0.25, 0.26, white, 0, 0, 0);
-    const beak = mesh(head, new THREE.ConeGeometry(0.06, 0.3, 14), "#ffc21a", 0, -0.04, 0.34);
+    const beak = mesh(head, new THREE.ConeGeometry(0.055, 0.32, 14), "#f5c21a", 0, -0.04, 0.34);
     beak.rotation.x = Math.PI / 2;
+    ball(head, 0.022, 0.03, 0.04, "#e03a2a", 0, -0.075, 0.43);
     box(body, 0.34, 0.06, 0.4, grey, 0, 0.02, -0.72, 0.03);
     const wings = [-1, 1].map((d) => {
       const w = group(body, d * 0.22, 0.12, 0);
@@ -364,8 +386,9 @@ export function make(W, H, timeline) {
     if (bow) {
       for (const d of [-1, 1]) ball(head, 0.1, 0.07, 0.05, "#ff5fa8", d * 0.1, 0.26, -0.02);
       ball(head, 0.05, 0.05, 0.05, "#ff5fa8", 0, 0.26, 0);
-      setFace = realFace(group(head, 0, 0.06, 0), { size: 0.085, gap: 0.1, mouthY: -0.17, eyeZ: 0.19, mouthZ: 0.25, iris: "#2a2a3a", brow: "#4a4a5a", lid: white, lips: lipsOf("#ffc21a"), lip: 0.16, bend: 0.2, bushy: 0.5 });
+      setFace = realFace(group(head, 0, 0.06, 0), { size: 0.085, gap: 0.1, mouthY: -0.17, eyeZ: 0.19, mouthZ: 0.25, iris: "#2a2a3a", brow: "#4a4a5a", lid: white, lips: lipsOf("#f5c21a"), lip: 0.16, bend: 0.2, bushy: 0.3, teeth: false });
     }
+    dress(root);
     return { root, body, wings, setFace };
   };
   const chika = gull(true);
@@ -381,6 +404,13 @@ export function make(W, H, timeline) {
     ball(head, 0.46, 0.42, 0.42, fur, 0, 0, 0);
     ball(head, 0.22, 0.15, 0.15, "#e6e9f2", 0, -0.12, 0.36);
     ball(head, 0.075, 0.06, 0.05, "#1d1d27", 0, -0.04, 0.5);
+    for (const d of [-1, 1]) {
+      ball(head, 0.016, 0.012, 0.01, "#000000", d * 0.03, -0.05, 0.548);
+      for (let i = 0; i < 4; i++) {
+        const w = tube(head, 0.004, 0.42, "#f4f4ee", d * (0.2 + 0.1), -0.1 - i * 0.03, 0.42, 0.004);
+        w.rotation.set(0.4, 0, d * (1.35 + i * 0.12));
+      }
+    }
     const fins = [-1, 1].map((d) => {
       const f = group(body, d * 0.52, 0.28, 0.35);
       ball(f, 0.1, 0.06, 0.26, "#d7dbe8", d * 0.12, 0, 0.1).rotation.y = d * 0.5;
@@ -388,7 +418,8 @@ export function make(W, H, timeline) {
     });
     const tail = group(body, 0, 0.32, -0.82);
     for (const d of [-1, 1]) ball(tail, 0.14, 0.05, 0.3, "#d7dbe8", d * 0.16, 0, -0.22).rotation.y = d * 0.4;
-    const setFace = realFace(group(head, 0, 0.1, 0), { size: 0.15, gap: 0.17, mouthY: -0.37, eyeZ: 0.33, mouthZ: 0.45, iris: "#22222e", brow: "#b9bfd0", lid: fur, lips: lipsOf("#c4c9d8"), lip: 0.2, bend: 0.3, bushy: 0.4 });
+    const setFace = realFace(group(head, 0, 0.1, 0), { size: 0.15, gap: 0.17, mouthY: -0.37, eyeZ: 0.33, mouthZ: 0.45, iris: "#22222e", brow: "#b9bfd0", lid: fur, lips: lipsOf("#9ea3b2"), lip: 0.2, bend: 0.3, bushy: 0.4, teeth: false });
+    dress(root);
     return { root, body, head, fins, tail, setFace };
   })();
 
@@ -397,11 +428,15 @@ export function make(W, H, timeline) {
     const root = group(scene);
     const body = group(root);
     const skin = real("leather", "#b9805c", { roughness: 0.62, bump: 0.015, scale: 2 });
+    const muzzle = real("leather", "#cf9772", { roughness: 0.66, bump: 0.02, scale: 4 });
     ball(body, 1.5, 1.25, 1.35, skin, 0, 1.2, 0);
     const head = group(body, 0, 2.3, 0.95);
     ball(head, 0.86, 0.74, 0.76, skin, 0, 0, 0);
     for (const d of [-1, 1]) {
-      ball(head, 0.36, 0.3, 0.3, "#d9a47e", d * 0.3, -0.3, 0.6);
+      ball(head, 0.36, 0.3, 0.3, muzzle, d * 0.3, -0.3, 0.6);
+      const whiskers = mesh(head, tuft(70, 0.26, 0.012, 0, 0.2, 7 + d), hairOf("#efe4cc"), d * 0.3, -0.42, 0.78);
+      whiskers.rotation.set(1.9, 0, 0);
+      whiskers.scale.set(0.55, 1, 0.55);
       const tusk = mesh(head, new THREE.ConeGeometry(0.08, 0.8, 16), "#fffdf2", d * 0.24, -0.82, 0.72);
       tusk.rotation.x = Math.PI;
     }
@@ -410,7 +445,7 @@ export function make(W, H, timeline) {
       ball(f, 0.22, 0.12, 0.55, skin, d * 0.2, 0, 0.2).rotation.y = d * 0.6;
       return f;
     });
-    const setFace = realFace(group(head, 0, 0.16, 0), { size: 0.15, gap: 0.33, mouthY: -0.84, eyeZ: 0.66, mouthZ: 0.78, iris: "#3a2412", brow: "#ece6dc", lid: skin, lips: lipsOf("#8a4f36"), lip: 0.26, bend: 0.3, bushy: 1.6 });
+    const setFace = realFace(group(head, 0, 0.16, 0), { size: 0.15, gap: 0.33, mouthY: -0.84, eyeZ: 0.66, mouthZ: 0.78, iris: "#3a2412", brow: "#ece6dc", lid: skin, lips: lipsOf("#8a4f36"), lip: 0.26, bend: 0.3, bushy: 1.6, teeth: false });
     dress(root);
     return { root, body, head, fins, setFace };
   })();
@@ -419,11 +454,12 @@ export function make(W, H, timeline) {
   const orca = (() => {
     const root = group(scene);
     const body = group(root);
-    const dark = new THREE.MeshPhysicalMaterial({ color: "#1b2033", roughness: 0.3, clearcoat: 1 });
+    const dark = real("rubber", "#15171f", { roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2, bump: 0.02, scale: 0.6 });
+    const pale = real("rubber", "#f2f3f6", { roughness: 0.35, clearcoat: 0.7, clearcoatRoughness: 0.2, bump: 0.02, scale: 0.6 });
     ball(body, 1.4, 1.3, 3.7, dark, 0, 0, 0);
-    ball(body, 1.12, 0.85, 3.1, "#f6f8ff", 0, -0.48, 0.35);
+    ball(body, 1.12, 0.85, 3.1, pale, 0, -0.48, 0.35);
     for (const d of [-1, 1]) {
-      const patch = ball(body, 0.12, 0.26, 0.6, "#f6f8ff", d * 1.18, 0.42, 1.9);
+      const patch = ball(body, 0.12, 0.26, 0.6, pale, d * 1.18, 0.42, 1.9);
       patch.rotation.y = d * 0.35;
       const fin = ball(body, 0.12, 0.42, 0.9, dark, d * 1.3, -0.6, 0.9);
       fin.rotation.set(0.4, 0, d * 1.1);
@@ -433,7 +469,8 @@ export function make(W, H, timeline) {
     fin.scale.z = 0.4;
     const tail = group(body, 0, 0, -3.6);
     for (const d of [-1, 1]) ball(tail, 0.95, 0.1, 0.45, dark, d * 0.75, 0, -0.35).rotation.y = d * 0.5;
-    const setFace = realFace(group(body, 0, 0.35, 0), { size: 0.2, gap: 0.62, mouthY: -0.85, eyeZ: 3.28, mouthZ: 3.55, iris: "#4a1f10", brow: "#0e1020", lid: dark, lips: lipsOf("#ff7a8f"), lip: 0.55, bend: 0.4 });
+    const setFace = realFace(group(body, 0, 0.35, 0), { size: 0.2, gap: 0.62, mouthY: -0.85, eyeZ: 3.28, mouthZ: 3.55, iris: "#4a1f10", brow: "#0e1020", lid: dark, lips: lipsOf("#d86a78"), lip: 0.55, bend: 0.4 });
+    dress(root);
     return { root, body, tail, setFace };
   })();
 
