@@ -5,7 +5,7 @@
 //   node scripts/story-video.mjs            writes e2e-results/story/idle-car-empire-story-ru.mp4
 //   STORY_LANG=en node scripts/story-video.mjs      the English one, -en.mp4
 //   STORY=sleep|rival node scripts/story-video.mjs  the other stories, idle-car-empire-story-<name>-<lang>.mp4
-//   STORY=punch|duel|odd|truth|gone|bet|myth|clash ...    quizzes in loud stripes of color (scripts/story-punch.js)
+//   STORY=punch|duel|odd|truth|gone|bet|myth|clash|marathon ...    quizzes in loud stripes of color (scripts/story-punch.js)
 //   STILLS=1 node scripts/story-video.mjs   only e2e-results/story/stills-ru.png, one picture per scene
 //   STILLS=1.5,4,9 ...                      the same, at these seconds
 // CHROMIUM_PATH: a Chrome or Edge on this machine.
@@ -519,8 +519,172 @@ const CLASH_WORDS = {
 };
 STORIES.clash = punchScenes("clash", CLASHES, CLASH_WORDS[STORY_LANG]);
 
+// a marathon: 20 questions in four levels, each harder than the one before
+// (sources: nasa.gov for Mars, Venus, Mercury and the age of the Sun; britannica.com for the bristlecone pine, the banana plant and the melting points of gold and iron)
+const MARATHON = [
+  {
+    wait: 3,
+    en: { head: ["LEVEL 1", "WARM-UP"], rows: [["5", "QUESTIONS"], ["3", "SECONDS"], ["EASY?", "LET'S SEE"]], say: "Level one. A warm-up." },
+    ru: { head: ["УРОВЕНЬ 1", "РАЗМИНКА"], rows: [["5", "ВОПРОСОВ"], ["3", "СЕКУНДЫ"], ["ЛЕГКО?", "ПОСМОТРИМ"]], say: "Уровень первый. Разминка." },
+    cast: "warm",
+    rounds: [
+      {
+        set: "red", answer: 1,
+        en: { q: ["WHICH PLANET", "IS RED?"], opts: ["EARTH", "MARS", "VENUS"], fact: ["MARS!", "RUST IN ITS DUST", "MAKES IT RED"], ask: "Which planet is red?", tell: "Mars! Rust in its dust makes it red." },
+        ru: { q: ["КАКАЯ ПЛАНЕТА", "КРАСНАЯ?"], opts: ["ЗЕМЛЯ", "МАРС", "ВЕНЕРА"], fact: ["МАРС!", "ЕГО ДЕЛАЕТ КРАСНЫМ", "РЖАВЧИНА В ПЫЛИ"], ask: "Какая планета красная?", tell: "Марс! Его делает красным ржавчина в пыли." },
+      },
+      {
+        set: "rust", answer: 0,
+        en: { q: ["WHICH ONE", "RUSTS?"], opts: ["IRON", "GOLD"], fact: ["IRON!", "GOLD NEVER RUSTS"], ask: "Which one rusts: iron, or gold?", tell: "Iron! Gold never rusts." },
+        ru: { q: ["ЧТО", "РЖАВЕЕТ?"], opts: ["ЖЕЛЕЗО", "ЗОЛОТО"], fact: ["ЖЕЛЕЗО!", "ЗОЛОТО НЕ РЖАВЕЕТ", "НИКОГДА"], ask: "Что ржавеет: железо или золото?", tell: "Железо! Золото не ржавеет никогда." },
+      },
+      {
+        set: "nearest", answer: 0,
+        en: { q: ["WHICH STAR IS", "CLOSEST TO US?"], opts: ["THE SUN", "POLARIS", "SIRIUS"], fact: ["THE SUN!", "IT IS A STAR TOO"], ask: "Which star is closest to us?", tell: "The Sun! It is a star too." },
+        ru: { q: ["КАКАЯ ЗВЕЗДА", "БЛИЖЕ ВСЕХ К НАМ?"], opts: ["СОЛНЦЕ", "ПОЛЯРНАЯ", "СИРИУС"], fact: ["СОЛНЦЕ!", "ЭТО ТОЖЕ ЗВЕЗДА"], ask: "Какая звезда ближе всех к нам?", tell: "Солнце! Это тоже звезда." },
+      },
+      {
+        set: "bigger", answer: 0,
+        en: { q: ["WHICH PLANET", "IS THE BIGGEST?"], opts: ["EARTH", "MARS", "MERCURY"], fact: ["EARTH!", "MARS IS ABOUT", "HALF AS WIDE"], ask: "Which planet is the biggest?", tell: "Earth! Mars is about half as wide." },
+        ru: { q: ["КАКАЯ ПЛАНЕТА", "САМАЯ БОЛЬШАЯ?"], opts: ["ЗЕМЛЯ", "МАРС", "МЕРКУРИЙ"], fact: ["ЗЕМЛЯ!", "МАРС ПОЧТИ", "ВДВОЕ МЕНЬШЕ"], ask: "Какая планета самая большая?", tell: "Земля! Марс почти вдвое меньше." },
+      },
+      {
+        set: "bush", answer: 1,
+        en: { q: ["WHICH ONE", "GROWS ON A BUSH?"], opts: ["BANANA", "RASPBERRY", "STRAWBERRY"], fact: ["RASPBERRY!", "BANANAS GROW", "ON A GIANT HERB"], ask: "Which one grows on a bush?", tell: "The raspberry! Bananas grow on a giant herb." },
+        ru: { q: ["ЧТО РАСТЁТ", "НА КУСТЕ?"], opts: ["БАНАН", "МАЛИНА", "КЛУБНИКА"], fact: ["МАЛИНА!", "А БАНАН РАСТЁТ", "НА ГИГАНТСКОЙ ТРАВЕ"], ask: "Что растёт на кусте?", tell: "Малина! А банан растёт на гигантской траве." },
+      },
+    ],
+  },
+  {
+    wait: 3,
+    en: { head: ["LEVEL 2", "TRUE OR FALSE?"], rows: [["5", "FACTS"], ["3", "SECONDS"], ["HARDER!", "FOCUS"]], say: "Level two. True or false? It gets harder." },
+    ru: { head: ["УРОВЕНЬ 2", "ПРАВДА ИЛИ ЛОЖЬ?"], rows: [["5", "ФАКТОВ"], ["3", "СЕКУНДЫ"], ["СЛОЖНЕЕ!", "НЕ ЗЕВАЙ"]], say: "Уровень второй. Правда или ложь? Будет сложнее." },
+    cast: "facts",
+    rounds: [
+      {
+        set: "colors", answer: 0, verdict: true,
+        en: { q: ["AN OCTOPUS CAN", "CHANGE ITS COLOR"], fact: ["TRUE!", "IN A FRACTION", "OF A SECOND"], ask: "An octopus can change its color.", tell: "True! In a fraction of a second." },
+        ru: { q: ["ОСЬМИНОГ УМЕЕТ", "МЕНЯТЬ ЦВЕТ"], fact: ["ПРАВДА!", "ЗА ДОЛЮ СЕКУНДЫ"], ask: "Осьминог умеет менять цвет.", tell: "Правда! За долю секунды." },
+      },
+      {
+        set: "edible", answer: 0, verdict: true,
+        en: { q: ["YOU CAN", "EAT GOLD"], fact: ["TRUE!", "THIN GOLD LEAF", "DECORATES DESSERTS"], ask: "You can eat gold.", tell: "True! Thin gold leaf decorates desserts." },
+        ru: { q: ["ЗОЛОТО", "МОЖНО СЪЕСТЬ"], fact: ["ПРАВДА!", "ТОНКИМ ЗОЛОТОМ", "УКРАШАЮТ ДЕСЕРТЫ"], ask: "Золото можно съесть.", tell: "Правда! Тонким золотом украшают десерты." },
+      },
+      {
+        set: "west", answer: 0, verdict: true,
+        en: { q: ["ON VENUS THE SUN", "RISES IN THE WEST"], fact: ["TRUE!", "VENUS SPINS", "THE OTHER WAY"], ask: "On Venus, the Sun rises in the west.", tell: "True! Venus spins the other way." },
+        ru: { q: ["НА ВЕНЕРЕ СОЛНЦЕ", "ВСХОДИТ НА ЗАПАДЕ"], fact: ["ПРАВДА!", "ВЕНЕРА КРУТИТСЯ", "В ДРУГУЮ СТОРОНУ"], ask: "На Венере Солнце всходит на западе.", tell: "Правда! Венера крутится в другую сторону." },
+      },
+      {
+        set: "old", answer: 1, verdict: true,
+        en: { q: ["NO TREE LIVES", "LONGER THAN 1000 YEARS"], fact: ["FALSE!", "SOME PINES ARE", "OVER 4000 YEARS OLD"], ask: "No tree lives longer than a thousand years.", tell: "False! Some pines are over four thousand years old." },
+        ru: { q: ["ДЕРЕВЬЯ НЕ ЖИВУТ", "ДОЛЬШЕ 1000 ЛЕТ"], fact: ["ЛОЖЬ!", "НЕКОТОРЫМ СОСНАМ", "БОЛЬШЕ 4000 ЛЕТ"], ask: "Деревья не живут дольше тысячи лет.", tell: "Ложь! Некоторым соснам больше четырёх тысяч лет." },
+      },
+      {
+        set: "god", answer: 0, verdict: true,
+        en: { q: ["EARTH IS NOT", "NAMED AFTER A GOD"], fact: ["TRUE!", "ALL THE OTHERS", "HAVE GODS' NAMES"], ask: "Earth is the only planet not named after a god.", tell: "True! All the others carry the names of gods." },
+        ru: { q: ["ЗЕМЛЯ НЕ НАЗВАНА", "В ЧЕСТЬ БОГА"], fact: ["ПРАВДА!", "У ДРУГИХ ПЛАНЕТ", "ИМЕНА БОГОВ"], ask: "Земля — единственная планета, не названная в честь бога.", tell: "Правда! У остальных планет имена богов." },
+      },
+    ],
+  },
+  {
+    wait: 4,
+    en: { head: ["LEVEL 3", "FOR GENIUSES"], rows: [["5", "QUESTIONS"], ["4", "SECONDS"], ["FINAL!", "DON'T GIVE UP"]], say: "Level three. Only for geniuses. Four seconds each." },
+    ru: { head: ["УРОВЕНЬ 3", "ДЛЯ ГЕНИЕВ"], rows: [["5", "ВОПРОСОВ"], ["4", "СЕКУНДЫ"], ["ФИНАЛ!", "НЕ СДАВАЙСЯ"]], say: "Уровень третий. Только для гениев. По четыре секунды." },
+    cast: "genius",
+    rounds: [
+      {
+        set: "melt", answer: 1,
+        en: { q: ["WHICH ONE MELTS", "AT A LOWER HEAT?"], opts: ["IRON", "GOLD"], fact: ["GOLD!", "1064 °C AGAINST", "1538 °C FOR IRON"], ask: "Which one melts at a lower heat: iron, or gold?", tell: "Gold! It melts at one thousand sixty four degrees, iron at one thousand five hundred thirty eight." },
+        ru: { q: ["ЧТО ПЛАВИТСЯ", "ПРИ МЕНЬШЕМ ЖАРЕ?"], opts: ["ЖЕЛЕЗО", "ЗОЛОТО"], fact: ["ЗОЛОТО!", "1064 °C ПРОТИВ", "1538 °C У ЖЕЛЕЗА"], ask: "Что плавится при меньшем жаре: железо или золото?", tell: "Золото! Оно плавится при тысяче шестидесяти четырёх градусах, а железо при тысяче пятистах тридцати восьми." },
+      },
+      {
+        set: "sol", answer: 1,
+        en: { q: ["WHERE IS", "A DAY LONGER?"], opts: ["EARTH", "MARS"], fact: ["ON MARS!", "A DAY THERE LASTS", "24 H 39 MIN"], ask: "Where is a day longer: on Earth, or on Mars?", tell: "On Mars! A day there lasts twenty four hours and thirty nine minutes." },
+        ru: { q: ["ГДЕ СУТКИ", "ДЛИННЕЕ?"], opts: ["НА ЗЕМЛЕ", "НА МАРСЕ"], fact: ["НА МАРСЕ!", "ТАМ СУТКИ ДЛЯТСЯ", "24 Ч 39 МИН"], ask: "Где сутки длиннее: на Земле или на Марсе?", tell: "На Марсе! Там сутки длятся двадцать четыре часа тридцать девять минут." },
+      },
+      {
+        set: "year", answer: 0,
+        en: { q: ["WHERE IS", "A YEAR SHORTEST?"], opts: ["MERCURY", "EARTH", "MARS"], fact: ["MERCURY!", "ITS YEAR LASTS", "ONLY 88 DAYS"], ask: "Where is a year the shortest?", tell: "On Mercury! Its year lasts only eighty eight days." },
+        ru: { q: ["ГДЕ ГОД", "САМЫЙ КОРОТКИЙ?"], opts: ["МЕРКУРИЙ", "ЗЕМЛЯ", "МАРС"], fact: ["МЕРКУРИЙ!", "ЕГО ГОД ДЛИТСЯ", "ВСЕГО 88 ДНЕЙ"], ask: "Где год самый короткий?", tell: "На Меркурии! Его год длится всего восемьдесят восемь дней." },
+      },
+      {
+        set: "bright", answer: 0,
+        en: { q: ["WHAT SHINES BRIGHTEST", "AT NIGHT AFTER THE MOON?"], opts: ["VENUS", "MARS", "POLARIS"], fact: ["VENUS!", "PEOPLE OFTEN", "MISTAKE IT FOR A STAR"], ask: "What shines brightest in the night sky after the Moon?", tell: "Venus! People often mistake it for a star." },
+        ru: { q: ["ЧТО ЯРЧЕ ВСЕГО НОЧЬЮ", "ПОСЛЕ ЛУНЫ?"], opts: ["ВЕНЕРА", "МАРС", "ПОЛЯРНАЯ"], fact: ["ВЕНЕРА!", "ЕЁ ЧАСТО ПУТАЮТ", "СО ЗВЕЗДОЙ"], ask: "Что ярче всего на ночном небе после Луны?", tell: "Венера! Её часто путают со звездой." },
+      },
+      {
+        set: "elder", answer: 0,
+        en: { q: ["WHO IS", "OLDER?"], opts: ["THE SUN", "EARTH"], fact: ["THE SUN!", "THE PLANETS FORMED", "FROM WHAT WAS LEFT"], ask: "Who is older: the Sun, or Earth?", tell: "The Sun! The planets formed from what was left around it." },
+        ru: { q: ["КТО", "СТАРШЕ?"], opts: ["СОЛНЦЕ", "ЗЕМЛЯ"], fact: ["СОЛНЦЕ!", "ПЛАНЕТЫ ПОЯВИЛИСЬ", "ИЗ ТОГО, ЧТО ОСТАЛОСЬ"], ask: "Кто старше: Солнце или Земля?", tell: "Солнце! Планеты появились из того, что осталось вокруг него." },
+      },
+    ],
+  },
+  {
+    wait: 5,
+    en: { head: ["LEVEL 4", "IMPOSSIBLE"], rows: [["5", "QUESTIONS"], ["5", "SECONDS"], ["SUPER", "FINAL!"]], say: "Level four. Impossible. Five seconds each. Ready?" },
+    ru: { head: ["УРОВЕНЬ 4", "НЕВОЗМОЖНО"], rows: [["5", "ВОПРОСОВ"], ["5", "СЕКУНД"], ["СУПЕР", "ФИНАЛ!"]], say: "Уровень четвёртый. Невозможно. По пять секунд. Готов?" },
+    cast: "final",
+    rounds: [
+      {
+        set: "eight", answer: 1,
+        en: { q: ["HOW MANY PLANETS", "ORBIT THE SUN?"], opts: ["7", "8", "9"], fact: ["8!", "SINCE 2006 PLUTO", "IS A DWARF PLANET"], ask: "How many planets orbit the Sun?", tell: "Eight! Since two thousand six, Pluto is a dwarf planet." },
+        ru: { q: ["СКОЛЬКО ПЛАНЕТ", "ВОКРУГ СОЛНЦА?"], opts: ["7", "8", "9"], fact: ["8!", "С 2006 ГОДА ПЛУТОН —", "КАРЛИКОВАЯ ПЛАНЕТА"], ask: "Сколько планет вращается вокруг Солнца?", tell: "Восемь! С две тысячи шестого года Плутон — карликовая планета." },
+      },
+      {
+        set: "belly", answer: 0, verdict: true,
+        en: { q: ["A GOLDFISH", "HAS NO STOMACH"], fact: ["TRUE!", "FOOD GOES STRAIGHT", "TO ITS GUT"], ask: "A goldfish has no stomach.", tell: "True! Its food goes straight to the gut." },
+        ru: { q: ["У ЗОЛОТОЙ РЫБКИ", "НЕТ ЖЕЛУДКА"], fact: ["ПРАВДА!", "ЕДА СРАЗУ ИДЁТ", "В КИШЕЧНИК"], ask: "У золотой рыбки нет желудка.", tell: "Правда! Еда сразу идёт в кишечник." },
+      },
+      {
+        set: "longyear", answer: 1,
+        en: { q: ["WHERE IS", "A YEAR LONGER?"], opts: ["EARTH", "MARS"], fact: ["ON MARS!", "ITS YEAR IS", "687 EARTH DAYS"], ask: "Where is a year longer: on Earth, or on Mars?", tell: "On Mars! Its year is six hundred eighty seven Earth days." },
+        ru: { q: ["ГДЕ ГОД", "ДЛИННЕЕ?"], opts: ["НА ЗЕМЛЕ", "НА МАРСЕ"], fact: ["НА МАРСЕ!", "ЕГО ГОД —", "687 ЗЕМНЫХ ДНЕЙ"], ask: "Где год длиннее: на Земле или на Марсе?", tell: "На Марсе! Его год длится шестьсот восемьдесят семь земных дней." },
+      },
+      {
+        set: "twin", answer: 0,
+        en: { q: ["WHICH PLANET IS CLOSEST", "TO EARTH IN SIZE?"], opts: ["VENUS", "MARS", "MERCURY"], fact: ["VENUS!", "IT IS CALLED", "EARTH'S SISTER"], ask: "Which planet is closest to Earth in size?", tell: "Venus! It is called Earth's sister." },
+        ru: { q: ["КТО ПО РАЗМЕРУ", "ПОЧТИ КАК ЗЕМЛЯ?"], opts: ["ВЕНЕРА", "МАРС", "МЕРКУРИЙ"], fact: ["ВЕНЕРА!", "ЕЁ НАЗЫВАЮТ", "СЕСТРОЙ ЗЕМЛИ"], ask: "Какая планета по размеру почти как Земля?", tell: "Венера! Её называют сестрой Земли." },
+      },
+      {
+        set: "kilo", answer: 2,
+        en: { q: ["WHAT IS HEAVIER:", "1 KG OF GOLD OR OF BANANAS?"], opts: ["GOLD", "BANANAS", "THE SAME"], fact: ["THE SAME!", "A KILO", "IS A KILO"], ask: "And the last one. What is heavier: a kilo of gold, or a kilo of bananas?", tell: "The same! A kilo is a kilo." },
+        ru: { q: ["ЧТО ТЯЖЕЛЕЕ: 1 КГ ЗОЛОТА", "ИЛИ 1 КГ БАНАНОВ?"], opts: ["ЗОЛОТО", "БАНАНЫ", "ОДИНАКОВО"], fact: ["ОДИНАКОВО!", "КИЛОГРАММ", "ЕСТЬ КИЛОГРАММ"], ask: "И последний. Что тяжелее: килограмм золота или килограмм бананов?", tell: "Одинаково! Килограмм есть килограмм." },
+      },
+    ],
+  },
+];
+const MARATHON_WORDS = {
+  en: { ...PUNCH_WORDS.en, head: ["20 QUESTIONS.", "CAN YOU FINISH?"], rows: [["20", "QUESTIONS"], ["4", "LEVELS"], ["20 / 20", "CAN YOU?"]], scores: [["18–20", "GENIUS!"], ["10–17", "STRONG!"], ["0–9", "TRY AGAIN"]], hook: "Twenty questions, four levels, and each one is harder than the last. Bet you can't get all twenty? Count your points!" },
+  ru: { ...PUNCH_WORDS.ru, head: ["20 ВОПРОСОВ.", "ДОЙДЁШЬ ДО КОНЦА?"], rows: [["20", "ВОПРОСОВ"], ["4", "УРОВНЯ"], ["20 / 20", "СМОЖЕШЬ?"]], scores: [["18–20", "ГЕНИЙ!"], ["10–17", "СИЛЬНО!"], ["0–9", "ЕЩЁ РАЗ!"]], hook: "Двадцать вопросов, четыре уровня, и каждый сложнее предыдущего. Спорим, на все двадцать не ответишь? Считай свои очки!" },
+};
+const marathonScenes = (lang, levels = MARATHON, w = MARATHON_WORDS[lang]) => {
+  const look = { clean: true, look: "own" };
+  const kind = "marathon";
+  const total = levels.reduce((n, l) => n + l.rounds.length, 0);
+  let n = 0;
+  return [
+    { ...look, say: w.hook, en: w.hook, sfx: "boom", min: 2.6, cut: true, world: { kind, wait: 3, mode: "intro", title: w.rows, head: w.head } },
+    ...levels.flatMap((level) => [
+      { ...look, say: level[lang].say, en: level[lang].say, sfx: "boom", min: 2.2, cut: true, world: { kind, wait: level.wait, mode: "intro", title: level[lang].rows, head: level[lang].head, cast: level.cast } },
+      ...level.rounds.flatMap((r) => {
+        const c = r[lang];
+        n += 1;
+        const base = { kind, wait: level.wait, set: r.set, round: `${n} / ${total}`, q: c.q, opts: r.verdict ? VERDICT[lang] : c.opts, answer: r.answer };
+        return [
+          { ...look, say: c.ask, en: c.ask, tail: level.wait, ticks: level.wait, sfx: "pop", cut: true, world: { ...base, mode: "ask" } },
+          { ...look, say: c.tell, en: c.tell, tail: n === total ? 0.4 : 0.3, sfx: "fanfare", cut: false, world: { ...base, mode: "reveal", fact: c.fact } },
+        ];
+      }),
+    ]),
+    { ...look, say: w.endSay, en: w.endSay, tail: 0.6, sfx: "ding", loop: true, cut: true, world: { kind, wait: 3, mode: "outro", title: w.end, scores: w.scores, button: w.button } },
+  ];
+};
+STORIES.marathon = marathonScenes(STORY_LANG);
+
 /** The file with the 3D pictures of a story. */
-const PICTURES = { duel: "punch", odd: "punch", truth: "punch", gone: "punch", bet: "punch", myth: "punch", clash: "punch" }[STORY] ?? STORY;
+const PICTURES = { duel: "punch", odd: "punch", truth: "punch", gone: "punch", bet: "punch", myth: "punch", clash: "punch", marathon: "punch" }[STORY] ?? STORY;
 
 // a bedtime story, nothing to do with the game: a lighthouse that is afraid of the dark
 // (scripts/story-tale.js; its music comes from scripts/story-score.py)

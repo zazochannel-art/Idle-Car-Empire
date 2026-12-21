@@ -35,6 +35,20 @@ const SETS = {
   ice: { toys: ["mars", "venus"], inks: [BLUE, AMBER] },
   cube: { toys: ["iron", "gold"], inks: [TEAL, PURPLE] },
   weight: { toys: ["venus", "earth"], inks: [ROSE, BLUE] },
+  red: { toys: ["earth", "mars", "venus"], inks: [TEAL, BLUE, PURPLE] },
+  rust: { toys: ["iron", "gold"], inks: [AMBER, PURPLE] },
+  nearest: { toys: ["sun", "star", "star6"], inks: [BLUE, ROSE, TEAL] },
+  bigger: { toys: ["earth", "mars", "mercury"], inks: [AMBER, PURPLE, ROSE] },
+  bush: { toys: ["banana", "raspberry", "strawberry"], inks: [PURPLE, TEAL, BLUE] },
+  melt: { toys: ["iron", "gold"], inks: [ROSE, TEAL] },
+  sol: { toys: ["earth", "mars"], inks: [AMBER, BLUE] },
+  year: { toys: ["mercury", "earth", "mars"], inks: [PURPLE, AMBER, TEAL] },
+  elder: { toys: ["sun", "earth"], inks: [BLUE, ROSE] },
+  kilo: { toys: ["gold", "banana", "star6"], inks: [TEAL, PURPLE, ROSE] },
+  bright: { toys: ["venus", "mars", "star"], inks: [PURPLE, TEAL, ROSE] },
+  eight: { toys: ["mercury", "earth", "mars"], inks: [BLUE, AMBER, PURPLE] },
+  longyear: { toys: ["earth", "mars"], inks: [TEAL, ROSE] },
+  twin: { toys: ["venus", "mars", "mercury"], inks: [AMBER, BLUE, TEAL] },
 };
 /** Crowds of `toy`, `cols` by `rows`, with one other toy (or the same one mirrored) at `at`. */
 const CROWDS = {
@@ -50,6 +64,12 @@ const FACTS = {
   sight: { toy: "goldfish", ink: TEAL },
   strike: { toy: "bolt", ink: BLUE },
   white: { toy: "sun", ink: PURPLE },
+  colors: { toy: "octopus", ink: TEAL },
+  edible: { toy: "gold", ink: PURPLE },
+  west: { toy: "venus", ink: BLUE },
+  old: { toy: "tree", ink: AMBER },
+  god: { toy: "earth", ink: ROSE },
+  belly: { toy: "goldfish", ink: BLUE },
 };
 const VERDICTS = [GREEN, ROSE];
 /** Boards to remember, `cols` wide; `gone` disappears, and `after` is the board without it when the rest change places. */
@@ -62,6 +82,13 @@ const BOARDS = {
     after: ["star", "tree", "banana", "sun", "venus", "goldfish", "iron", "raspberry", "earth"],
   },
 };
+/** The toys of a level card. */
+const CASTS = {
+  warm: { toys: ["earth", "raspberry", "sun"], inks: [TEAL, ROSE, PURPLE] },
+  facts: { toys: ["octopus", "gold", "tree"], inks: [PURPLE, AMBER, TEAL] },
+  genius: { toys: ["mercury", "gold", "sun"], inks: [ROSE, BLUE, AMBER] },
+  final: { toys: ["venus", "goldfish", "star6"], inks: [TEAL, PURPLE, ROSE] },
+};
 const SHOWS = {
   truth: { intro: { toys: ["octopus", "goldfish", "banana"], inks: [BLUE, PURPLE, TEAL] }, outro: { toys: ["goldfish", "banana", "octopus"], inks: [PURPLE, TEAL, BLUE] } },
   gone: { intro: { toys: ["earth", "strawberry", "star"], inks: [PURPLE, TEAL, ROSE] }, outro: { toys: ["sun", "octopus", "bolt"], inks: [BLUE, AMBER, PURPLE] } },
@@ -70,6 +97,7 @@ const SHOWS = {
   bet: { intro: { toys: ["mars", "strawberry", "mercury"], inks: [ROSE, TEAL, PURPLE] }, outro: { toys: ["mars", "strawberry", "mercury"], inks: [BLUE, AMBER, ROSE] } },
   myth: { intro: { toys: ["goldfish", "bolt", "sun"], inks: [TEAL, PURPLE, ROSE] }, outro: { toys: ["sun", "goldfish", "bolt"], inks: [BLUE, TEAL, AMBER] } },
   clash: { intro: { toys: ["gold", "iron"], inks: [PURPLE, TEAL] }, outro: { toys: ["mars", "gold", "earth"], inks: [ROSE, AMBER, BLUE] } },
+  marathon: { intro: { toys: ["mars", "octopus", "gold"], inks: [PURPLE, TEAL, ROSE] }, outro: { toys: ["sun", "octopus", "banana"], inks: [BLUE, AMBER, PURPLE] } },
   odd: { intro: { toys: ["strawberry", "star", "banana"], inks: [TEAL, PURPLE, ROSE] }, outro: { toys: ["star6", "raspberry", "banana"], inks: [PURPLE, AMBER, TEAL] } },
 };
 /** These look thin from the side, so they only sway. */
@@ -680,7 +708,7 @@ export function make(W, H, timeline) {
     const fact3 = FACTS[stage.set];
     const board = BOARDS[stage.set];
     const show = SHOWS[stage.kind];
-    const { toys: names, inks } = SETS[stage.set] ?? show[mode] ?? { toys: [], inks: [] };
+    const { toys: names, inks } = SETS[stage.set] ?? CASTS[stage.cast] ?? show[mode] ?? { toys: [], inks: [] };
     const n = inks.length;
     const { tops, size: wide, word: tall } = RAILS[n] ?? {};
     g.clearRect(0, 0, W, H);
@@ -690,7 +718,7 @@ export function make(W, H, timeline) {
     if (fresh && t < 1.2) {
       if (before.set) stripe(inkOf(before), -80, H + 80, 0, 540, 985, C * 0.5);
       else {
-        const old = show.intro.inks;
+        const old = (CASTS[before.cast] ?? show.intro).inks;
         old.forEach((ink, i) => stripe(ink, RAILS[old.length].tops[i], lowOf(i, old.length), slantOf(i), place(i, old.length).x, place(i, old.length).y, C * 0.35));
       }
     }
