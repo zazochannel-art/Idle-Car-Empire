@@ -713,7 +713,79 @@ STORIES.tale = [
 const CAST = {
   boat: { voice: "F1", pitch: 1.22, pace: 1.15 }, fly: { voice: "F1", pitch: 1.42, pace: 1.02 }, finn: { voice: "M3", pitch: 1.3, pace: 1.1 },
   pixel: { voice: "M3", pitch: 1.22, pace: 1.1 }, turbo: { voice: "M2", pitch: 1.04, pace: 1.22 }, baby: { voice: "F1", pitch: 1.38, pace: 1.05 },
+  button: { voice: "M3", pitch: 1.32, pace: 1.08 }, gull: { voice: "F1", pitch: 1.12, pace: 1.12 }, pup: { voice: "F1", pitch: 1.45, pace: 1.0 },
+  walrus: { voice: "M2", pitch: 0.86, pace: 0.95 }, kids: { voice: "M1", pitch: 1.38, pace: 1.15 },
 };
+
+// a fairy tale: Button, the little penguin who wanted to fly (scripts/story-button.js)
+STORIES.button = [
+  { step: "hook", say: "Этот пингвин сто раз падал носом в снег. А потом стал самым быстрым во всей ледяной стране!", en: "This penguin fell nose-first into the snow a hundred times. And then he became the fastest in the whole icy land!", min: 4 },
+  { step: "land", say: "Далеко-далеко, где всё вокруг из снега и льда, живёт весёлая стая пингвинов.", en: "Far, far away, where everything is made of snow and ice, there lives a happy flock of penguins." },
+  { step: "meet", say: "А это Пуговка. Самый маленький пингвинёнок в стае. И самый любопытный.", en: "And this is Button. The smallest little penguin in the flock. And the most curious." },
+  { step: "sky", say: "Каждое утро Пуговка смотрит в небо. Там высоко-высоко летают чайки.", en: "Every morning, Button looks up at the sky. Up there, high above, the seagulls fly." },
+  { step: "chika", by: "gull", say: "Привет, малыш! Сверху всё видно! Даже край света!", en: "Hi there, little one! You can see everything from up here! Even the end of the world!" },
+  { step: "dream", by: "button", say: "Вот бы и мне так… Я тоже хочу летать!", en: "I wish I could do that… I want to fly too!" },
+  { step: "laugh", by: "kids", say: "Ха-ха! Пингвины не летают! Все это знают!", en: "Ha ha! Penguins can't fly! Everybody knows that!" },
+  { step: "decide", by: "button", say: "А я полечу! Вот увидите!", en: "Well, I will fly! Just you wait and see!", tail: 0.6 },
+  { step: "try1", say: "Попытка номер один. Пуговка забирается на самый высокий сугроб.", en: "Try number one. Button climbs up the highest snowdrift." },
+  { step: "flap1", by: "button", say: "Раз, два, три… Машу крыльями изо всех сил!", en: "One, two, three… Flapping my wings as hard as I can!" },
+  { step: "fall1", say: "Он прыгает… Бум! Прямо носом в снег.", en: "He jumps… Boom! Nose-first into the snow.", tail: 0.8 },
+  { step: "ok1", by: "button", say: "Я в порядке! Это была просто разминка!", en: "I'm okay! That was just a warm-up!" },
+  { step: "try2", say: "Попытка номер два. Пуговка собирает перья, которые потеряли чайки.", en: "Try number two. Button gathers the feathers that the seagulls lost." },
+  { step: "glue", say: "Он прикрепляет их к своим крылышкам. Теперь крылья большие-пребольшие!", en: "He sticks them onto his little wings. Now his wings are big, big, big!" },
+  { step: "run2", by: "button", say: "Разбег! Взлёт!", en: "Run-up! Take-off!", tail: 0.8 },
+  { step: "slide2", say: "Но вместо неба… Пуговка едет на животе через всю стаю!", en: "But instead of the sky… Button slides on his tummy right through the whole flock!", tail: 0.4 },
+  { step: "laugh2", say: "Все хохочут, а перья кружатся в воздухе, как снежинки.", en: "Everyone laughs, and the feathers whirl in the air like snowflakes." },
+  { step: "try3", say: "Попытка номер три. Дует сильный ветер. Пуговка поднимает свой шарф, как парус.", en: "Try number three. A strong wind is blowing. Button holds up his scarf like a sail." },
+  { step: "lift", say: "И вдруг ветер подхватывает его! Пуговка поднимается в воздух!", en: "And suddenly the wind catches him! Button rises into the air!" },
+  { step: "yay", by: "button", say: "Я лечу! Я правда лечу! Я ле…", en: "I'm flying! I'm really flying! I'm fly…", tail: 0.2 },
+  { step: "drop", say: "…и ветер стихает. Бух! В сугроб.", en: "…and the wind stops. Thud! Into a snowdrift.", tail: 0.8 },
+  { step: "bulk", say: "Попытка номер четыре. Тут приплывает лучший друг Пуговки, маленький тюлень Бульк.", en: "Try number four. Here comes Button's best friend, a little seal named Splash." },
+  { step: "bulkSay", by: "pup", say: "Пуговка, вставай мне на хвост! Я тебя подкину высоко-высоко!", en: "Button, stand on my tail! I'll toss you up high, high, high!" },
+  { step: "launch", say: "Бульк хлопает хвостом, и Пуговка взлетает, как мячик!", en: "Splash slaps his tail, and Button shoots up like a ball!", tail: 0.4 },
+  { step: "arc", by: "button", say: "Ура-а-а! Смотрите все! Я лечу-у-у!", en: "Wheee! Look, everyone! I'm flyyying!", tail: 0.4 },
+  { step: "land4", say: "И приземляется… прямо на живот ворчливому дедушке Моржу.", en: "And he lands… right on the tummy of grumpy old Grandpa Walrus.", tail: 0.4 },
+  { step: "walrus1", by: "walrus", say: "Хо-хо! Это что за снежок ко мне прилетел?", en: "Ho ho! What kind of snowball just landed on me?" },
+  { step: "sad", say: "Пуговка садится рядом. Он устал, и ему очень грустно.", en: "Button sits down next to him. He is tired, and very sad.", tail: 0.6 },
+  { step: "sad2", by: "button", say: "Дедушка, почему я не могу летать? Я так стараюсь…", en: "Grandpa, why can't I fly? I try so hard…", tail: 0.4 },
+  { step: "wise", by: "walrus", say: "Малыш, каждый летает по-своему. Птицы летают в небе. А кто-то… совсем в другом месте.", en: "Little one, everyone flies in their own way. Birds fly in the sky. And some… fly somewhere else entirely.", tail: 0.5 },
+  { step: "think", by: "button", say: "В другом месте? Но где же?", en: "Somewhere else? But where?", tail: 0.6 },
+  { step: "hmm", say: "Пуговка думает об этом до самого вечера. И решает: будет ещё одна попытка!", en: "Button thinks about it until evening. And he decides: there will be one more try!" },
+  { step: "mount", say: "Попытка номер пять. Ночью он забирается на самую высокую ледяную гору.", en: "Try number five. At night, he climbs to the top of the highest ice mountain." },
+  { step: "aurora", say: "А в небе зажигается волшебное сияние. Зелёное, голубое, розовое.", en: "And in the sky, a magical glow lights up. Green, blue and pink.", tail: 1 },
+  { step: "jump5", by: "button", say: "Сейчас или никогда!", en: "It's now or never!", tail: 0.6 },
+  { step: "slide5", say: "Пуговка прыгает и катится вниз по ледяной горке. Всё быстрее и быстрее!", en: "Button jumps and slides down the icy slide. Faster and faster!", tail: 0.3 },
+  { step: "splash", say: "Плюх! Прямо в море!", en: "Splash! Right into the sea!", tail: 1 },
+  { step: "under", say: "Сначала Пуговка крепко зажмуривается. А потом открывает глаза…", en: "At first, Button squeezes his eyes shut. And then he opens them…", tail: 1.2 },
+  { step: "wow", say: "А под водой целый волшебный мир! Светятся медузы, сверкают рыбки!", en: "And under the water is a whole magical world! Jellyfish glow, and little fish sparkle!", tail: 0.8 },
+  { step: "fly", say: "Пуговка взмахивает крыльями и летит! По-настоящему летит, только под водой!", en: "Button flaps his wings, and he flies! He really flies, only under the water!" },
+  { step: "joy", by: "button", say: "Я лечу! Это как небо, только мокрое!", en: "I'm flying! It's like the sky, only wet!", tail: 0.5 },
+  { step: "loop", say: "Он делает петлю, обгоняет стайку рыбок и кружится среди пузырьков.", en: "He does a loop, races past a school of fish, and twirls among the bubbles.", tail: 0.5 },
+  { step: "shadow", say: "Но вдруг на него падает огромная тень…", en: "But suddenly, a huge shadow falls over him…", tail: 1 },
+  { step: "orca", say: "Это касатка! Большая и очень голодная!", en: "It's an orca! Big and very hungry!", tail: 0.6 },
+  { step: "chase", say: "Касатка бросается за ним! Пуговка мчится изо всех сил!", en: "The orca rushes after him! Button speeds away as fast as he can!" },
+  { step: "arches", say: "Он ныряет под ледяные арки. Вправо, влево, вниз!", en: "He dives under the ice arches. Right, left, down!" },
+  { step: "stuck", say: "А касатка слишком большая. Она застревает во льду!", en: "But the orca is too big. She gets stuck in the ice!", tail: 0.6 },
+  { step: "bye", by: "button", say: "Пока-пока, большая рыба!", en: "Bye-bye, big fish!", tail: 0.6 },
+  { step: "shore", say: "Пуговка выпрыгивает на берег. Но вся стая уже спит. Никто не видел, как он летал.", en: "Button hops back out onto the shore. But the whole flock is already asleep. Nobody saw him fly." },
+  { step: "storm", say: "На следующий день начинается сильная метель.", en: "The next day, a big snowstorm begins.", tail: 0.6 },
+  { step: "crack", say: "Лёд трещит. Крак! Льдина под тюленем Бульком раскалывается!", en: "The ice creaks. Crack! The ice floe under little Splash breaks apart!", tail: 0.4 },
+  { step: "fall", say: "Бульк падает в воду, и течение утаскивает его под лёд!", en: "Splash falls into the water, and the current pulls him under the ice!", tail: 0.5 },
+  { step: "help", by: "pup", say: "Помогите! Здесь темно! Я не вижу, куда плыть!", en: "Help! It's dark down here! I can't see where to swim!" },
+  { step: "gull", by: "gull", say: "Я не умею нырять так глубоко! Кто-нибудь, помогите!", en: "I can't dive that deep! Somebody, help!" },
+  { step: "dive", by: "button", say: "Держись, Бульк! Я лечу!", en: "Hold on, Splash! I'm flying to you!", tail: 1.4 },
+  { step: "rescue", say: "Пуговка летит под водой быстрее любой рыбы!", en: "Button flies under the water faster than any fish!", tail: 0.4 },
+  { step: "find", say: "Он находит Булька в темноте и показывает ему дорогу к свету.", en: "He finds Splash in the dark and shows him the way to the light." },
+  { step: "out", say: "Ещё чуть-чуть… Вот она, полынья! Бульк спасён!", en: "Just a little more… There's the hole in the ice! Splash is saved!", tail: 0.6, sfx: "pop" },
+  { step: "cheer", say: "Вся стая видела это! Пингвины хлопают крыльями и кричат: ура!", en: "The whole flock saw it! The penguins flap their wings and shout: hooray!", sfx: "fanfare", tail: 0.8 },
+  { step: "sorry", by: "kids", say: "Пуговка, прости, что мы смеялись! Ты летаешь лучше всех!", en: "Button, we're sorry we laughed! You fly better than anyone!" },
+  { step: "chika2", by: "gull", say: "Ты летаешь под водой! Даже я так не умею!", en: "You fly under the water! Even I can't do that!" },
+  { step: "walrus2", by: "walrus", say: "Хо-хо! Я же говорил. Каждый летает по-своему.", en: "Ho ho! I told you so. Everyone flies in their own way." },
+  { step: "thanks", by: "pup", say: "Спасибо, Пуговка! Ты мой самый настоящий герой!", en: "Thank you, Button! You're my real hero!", tail: 0.6 },
+  { step: "night", say: "А ночью в небе снова танцует сияние. Пуговка смотрит на него и улыбается.", en: "And at night, the magical glow dances in the sky again. Button looks up at it and smiles.", tail: 1 },
+  { step: "moral", say: "Не нужно быть таким, как все, чтобы летать. Нужно просто найти своё небо.", en: "You don't have to be like everyone else to fly. You just have to find your own sky.", tail: 1 },
+  { step: "end", say: "И Пуговка своё небо нашёл. Оно синее, глубокое… и немножко мокрое!", en: "And Button found his sky. It's blue, and deep… and just a little bit wet!", tail: 2.6 },
+].map(({ step, ...s }) => ({ ...s, world: { step, lang: STORY_LANG, by: s.by }, look: "own", clean: true, pace: 1.06 }));
 
 // a story about cars, nothing to do with the game: Pixel, the slowest little car in town (scripts/story-pixel.js)
 STORIES.pixel = [
@@ -854,7 +926,7 @@ mkdirSync(WORK, { recursive: true });
 await speak();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const usesWorld = SCENES.some((s) => s.world);
-const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", ["space", "tale", "punch", "pixel"].includes(PICTURES) || SONG ? `story-${PICTURES}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
+const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", ["space", "tale", "punch", "pixel", "button"].includes(PICTURES) || SONG ? `story-${PICTURES}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
 await ctx.route("https://story.test/**", (route) => {
