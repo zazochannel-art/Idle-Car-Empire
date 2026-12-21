@@ -29,6 +29,12 @@ const SETS = {
   heat: { toys: ["sun", "bolt"], inks: [BLUE, PURPLE] },
   peak: { toys: ["mars", "earth"], inks: [TEAL, ROSE] },
   many: { toys: ["star", "tree"], inks: [PURPLE, AMBER] },
+  near: { toys: ["mercury", "venus", "mars"], inks: [AMBER, TEAL, PURPLE] },
+  seeds: { toys: ["banana", "strawberry", "raspberry"], inks: [PURPLE, BLUE, AMBER] },
+  sunset: { toys: ["earth", "mars", "venus"], inks: [ROSE, BLUE, TEAL] },
+  ice: { toys: ["mars", "venus"], inks: [BLUE, AMBER] },
+  cube: { toys: ["iron", "gold"], inks: [TEAL, PURPLE] },
+  weight: { toys: ["venus", "earth"], inks: [ROSE, BLUE] },
 };
 /** Crowds of `toy`, `cols` by `rows`, with one other toy (or the same one mirrored) at `at`. */
 const CROWDS = {
@@ -41,6 +47,9 @@ const FACTS = {
   hearts: { toy: "octopus", ink: BLUE },
   memory: { toy: "goldfish", ink: PURPLE },
   rays: { toy: "banana", ink: TEAL },
+  sight: { toy: "goldfish", ink: TEAL },
+  strike: { toy: "bolt", ink: BLUE },
+  white: { toy: "sun", ink: PURPLE },
 };
 const VERDICTS = [GREEN, ROSE];
 /** Boards to remember, `cols` wide; `gone` disappears, and `after` is the board without it when the rest change places. */
@@ -58,6 +67,9 @@ const SHOWS = {
   gone: { intro: { toys: ["earth", "strawberry", "star"], inks: [PURPLE, TEAL, ROSE] }, outro: { toys: ["sun", "octopus", "bolt"], inks: [BLUE, AMBER, PURPLE] } },
   punch: { intro: { toys: ["venus", "banana", "gold"], inks: [PURPLE, ROSE, TEAL] }, outro: { toys: ["venus", "banana", "gold"], inks: [PURPLE, ROSE, TEAL] } },
   duel: { intro: { toys: ["sun", "bolt"], inks: [ROSE, PURPLE] }, outro: { toys: ["bolt", "mars", "tree"], inks: [PURPLE, TEAL, AMBER] } },
+  bet: { intro: { toys: ["mars", "strawberry", "mercury"], inks: [ROSE, TEAL, PURPLE] }, outro: { toys: ["mars", "strawberry", "mercury"], inks: [BLUE, AMBER, ROSE] } },
+  myth: { intro: { toys: ["goldfish", "bolt", "sun"], inks: [TEAL, PURPLE, ROSE] }, outro: { toys: ["sun", "goldfish", "bolt"], inks: [BLUE, TEAL, AMBER] } },
+  clash: { intro: { toys: ["gold", "iron"], inks: [PURPLE, TEAL] }, outro: { toys: ["mars", "gold", "earth"], inks: [ROSE, AMBER, BLUE] } },
   odd: { intro: { toys: ["strawberry", "star", "banana"], inks: [TEAL, PURPLE, ROSE] }, outro: { toys: ["star6", "raspberry", "banana"], inks: [PURPLE, AMBER, TEAL] } },
 };
 /** These look thin from the side, so they only sway. */

@@ -5,7 +5,7 @@
 //   node scripts/story-video.mjs            writes e2e-results/story/idle-car-empire-story-ru.mp4
 //   STORY_LANG=en node scripts/story-video.mjs      the English one, -en.mp4
 //   STORY=sleep|rival node scripts/story-video.mjs  the other stories, idle-car-empire-story-<name>-<lang>.mp4
-//   STORY=punch|duel|odd|truth|gone ...    quizzes in loud stripes of color (scripts/story-punch.js)
+//   STORY=punch|duel|odd|truth|gone|bet|myth|clash ...    quizzes in loud stripes of color (scripts/story-punch.js)
 //   STILLS=1 node scripts/story-video.mjs   only e2e-results/story/stills-ru.png, one picture per scene
 //   STILLS=1.5,4,9 ...                      the same, at these seconds
 // CHROMIUM_PATH: a Chrome or Edge on this machine.
@@ -447,8 +447,80 @@ STORIES.gone = punchScenes("gone", GONE, GONE_WORDS[STORY_LANG]).flatMap((s) => 
   const { look, [STORY_LANG]: c } = GONE.find((r) => r.set === s.world.set);
   return [{ ...s, say: c.seeSay, en: c.seeSay, tail: look, ticks: 0, world: { ...s.world, mode: "look", q: c.see } }, { ...s, sfx: "whoosh", cut: false }];
 });
+// a bet that you get the last one wrong (sources: nasa.gov for the blue sunset on Mars, britannica.com for the strawberry)
+const BETS = [
+  {
+    set: "near", answer: 0,
+    en: { q: ["WHICH PLANET IS", "CLOSEST TO THE SUN?"], opts: ["MERCURY", "VENUS", "MARS"], fact: ["MERCURY!", "BUT VENUS IS", "STILL HOTTER"], ask: "Warm-up. Which planet is closest to the Sun?", tell: "Mercury! But Venus is still hotter." },
+    ru: { q: ["КАКАЯ ПЛАНЕТА", "БЛИЖЕ ВСЕХ К СОЛНЦУ?"], opts: ["МЕРКУРИЙ", "ВЕНЕРА", "МАРС"], fact: ["МЕРКУРИЙ!", "НО ГОРЯЧЕЕ ВСЁ РАВНО", "ВЕНЕРА"], ask: "Разминка. Какая планета ближе всех к Солнцу?", tell: "Меркурий! Но горячее всё равно Венера." },
+  },
+  {
+    set: "seeds", answer: 1,
+    en: { q: ["WHICH ONE WEARS", "ITS SEEDS OUTSIDE?"], opts: ["BANANA", "STRAWBERRY", "RASPBERRY"], fact: ["THE STRAWBERRY!", "THOSE LITTLE DOTS", "ARE ITS SEEDS"], ask: "Now harder. Which one wears its seeds on the outside?", tell: "The strawberry! Those little dots are its seeds." },
+    ru: { q: ["У КОГО СЕМЕНА", "СНАРУЖИ?"], opts: ["БАНАН", "КЛУБНИКА", "МАЛИНА"], fact: ["КЛУБНИКА!", "ЭТИ ТОЧКИ", "И ЕСТЬ СЕМЕНА"], ask: "Теперь сложнее. У кого семена снаружи?", tell: "Клубника! Эти маленькие точки и есть её семена." },
+  },
+  {
+    set: "sunset", answer: 1,
+    en: { q: ["WHERE IS THE", "SUNSET BLUE?"], opts: ["EARTH", "MARS", "VENUS"], fact: ["ON MARS!", "THE DUST THERE", "TURNS SUNSETS BLUE"], ask: "And the last one. Where is the sunset blue?", tell: "On Mars! The dust there turns the sunset blue." },
+    ru: { q: ["ГДЕ ЗАКАТ", "ГОЛУБОЙ?"], opts: ["НА ЗЕМЛЕ", "НА МАРСЕ", "НА ВЕНЕРЕ"], fact: ["НА МАРСЕ!", "ТАМОШНЯЯ ПЫЛЬ", "ДЕЛАЕТ ЗАКАТ ГОЛУБЫМ"], ask: "И последний. Где закат голубой?", tell: "На Марсе! Тамошняя пыль делает закат голубым." },
+  },
+];
+const BET_WORDS = {
+  en: { ...PUNCH_WORDS.en, head: ["BET YOU MISS", "THE LAST ONE?"], hook: "I bet you get the last one wrong. Three questions, three seconds each. Go!" },
+  ru: { ...PUNCH_WORDS.ru, head: ["СПОРИМ,", "ОШИБЁШЬСЯ?"], hook: "Спорим, на последнем ошибёшься? Три вопроса, по три секунды. Поехали!" },
+};
+STORIES.bet = punchScenes("bet", BETS, BET_WORDS[STORY_LANG]);
+
+// myths you have believed all your life (sources: weather.gov for the Empire State Building, nasa.gov for the white Sun, the goldfish sees ultraviolet)
+const MYTHS = [
+  {
+    set: "sight", answer: 0,
+    en: { q: ["A GOLDFISH SEES", "MORE COLORS THAN YOU"], opts: VERDICT.en, fact: ["TRUE!", "IT EVEN SEES", "ULTRAVIOLET"], ask: "Fact one. A goldfish sees more colors than you.", tell: "True! It even sees ultraviolet light." },
+    ru: { q: ["ЗОЛОТАЯ РЫБКА ВИДИТ", "БОЛЬШЕ ЦВЕТОВ, ЧЕМ ТЫ"], opts: VERDICT.ru, fact: ["ПРАВДА!", "ОНА ВИДИТ ДАЖЕ", "УЛЬТРАФИОЛЕТ"], ask: "Факт первый. Золотая рыбка видит больше цветов, чем ты.", tell: "Правда! Она видит даже ультрафиолет." },
+  },
+  {
+    set: "strike", answer: 1,
+    en: { q: ["LIGHTNING NEVER STRIKES", "THE SAME PLACE TWICE"], opts: VERDICT.en, fact: ["FALSE!", "THE EMPIRE STATE BUILDING", "GETS ABOUT 20 A YEAR"], ask: "Fact two. Lightning never strikes the same place twice.", tell: "False! The Empire State Building gets hit about twenty times a year." },
+    ru: { q: ["МОЛНИЯ НЕ БЬЁТ ДВАЖДЫ", "В ОДНО МЕСТО"], opts: VERDICT.ru, fact: ["ЛОЖЬ!", "В НЕБОСКРЁБ ЭМПАЙР-СТЕЙТ", "БЬЁТ ОКОЛО 20 РАЗ В ГОД"], ask: "Факт второй. Молния не бьёт дважды в одно место.", tell: "Ложь! В небоскрёб Эмпайр-стейт-билдинг молния бьёт около двадцати раз в год." },
+  },
+  {
+    set: "white", answer: 1,
+    en: { q: ["THE SUN", "IS YELLOW"], opts: VERDICT.en, fact: ["FALSE!", "FROM SPACE", "IT IS WHITE"], ask: "Last one. The Sun is yellow.", tell: "False! From space the Sun is white. The air only makes it look yellow." },
+    ru: { q: ["СОЛНЦЕ", "ЖЁЛТОГО ЦВЕТА"], opts: VERDICT.ru, fact: ["ЛОЖЬ!", "ИЗ КОСМОСА", "ОНО БЕЛОЕ"], ask: "Последний факт. Солнце жёлтого цвета.", tell: "Ложь! Из космоса Солнце белое. Жёлтым его делает воздух." },
+  },
+];
+const MYTH_WORDS = {
+  en: { ...TRUTH_WORDS.en, head: ["YOU BELIEVED", "THIS ALL YOUR LIFE"], hook: "You've believed this all your life! True or false? The last one will shock you." },
+  ru: { ...TRUTH_WORDS.ru, head: ["ВСЮ ЖИЗНЬ", "ВЕРИЛ В ЭТО?"], hook: "Ты всю жизнь в это верил! Правда или ложь? Последний факт тебя шокирует." },
+};
+STORIES.myth = punchScenes("myth", MYTHS, MYTH_WORDS[STORY_LANG]);
+
+// three more duels (sources: nasa.gov for the ice of Mars and the gravity of Venus; gold 19.3 g/cm³, iron 7.9 g/cm³)
+const CLASHES = [
+  {
+    set: "ice", answer: 0,
+    en: { q: ["WHERE IS THERE", "FROZEN WATER?"], opts: ["MARS", "VENUS"], fact: ["MARS!", "ITS POLES ARE", "CAPPED WITH ICE"], ask: "Where is there frozen water: on Mars, or on Venus?", tell: "On Mars! Its poles are capped with ice." },
+    ru: { q: ["ГДЕ ЕСТЬ", "ЛЁД ИЗ ВОДЫ?"], opts: ["НА МАРСЕ", "НА ВЕНЕРЕ"], fact: ["НА МАРСЕ!", "ЕГО ПОЛЮСА", "ПОКРЫТЫ ЛЬДОМ"], ask: "Где есть лёд из воды: на Марсе или на Венере?", tell: "На Марсе! Его полюса покрыты льдом." },
+  },
+  {
+    set: "cube", answer: 1,
+    en: { q: ["SAME SIZE.", "WHICH IS HEAVIER?"], opts: ["IRON", "GOLD"], fact: ["GOLD!", "ABOUT 2.5 TIMES", "HEAVIER THAN IRON"], ask: "The same size. Which is heavier: iron, or gold?", tell: "Gold! It's about two and a half times heavier than iron." },
+    ru: { q: ["ОДИНАКОВЫЙ РАЗМЕР.", "ЧТО ТЯЖЕЛЕЕ?"], opts: ["ЖЕЛЕЗО", "ЗОЛОТО"], fact: ["ЗОЛОТО!", "ПРИМЕРНО В 2,5 РАЗА", "ТЯЖЕЛЕЕ ЖЕЛЕЗА"], ask: "Размер одинаковый. Что тяжелее: железо или золото?", tell: "Золото! Оно примерно в два с половиной раза тяжелее железа." },
+  },
+  {
+    set: "weight", answer: 1,
+    en: { q: ["WHERE WOULD YOU", "WEIGH MORE?"], opts: ["VENUS", "EARTH"], fact: ["ON EARTH!", "ON VENUS YOU'D BE", "ABOUT 10% LIGHTER"], ask: "Last battle. Where would you weigh more: on Venus, or on Earth?", tell: "On Earth! On Venus you'd be about ten percent lighter." },
+    ru: { q: ["ГДЕ ТЫ БУДЕШЬ", "ВЕСИТЬ БОЛЬШЕ?"], opts: ["НА ВЕНЕРЕ", "НА ЗЕМЛЕ"], fact: ["НА ЗЕМЛЕ!", "НА ВЕНЕРЕ ТЫ ЛЕГЧЕ", "ПРИМЕРНО НА 10%"], ask: "Последняя битва. Где ты будешь весить больше: на Венере или на Земле?", tell: "На Земле! На Венере ты будешь легче примерно на десять процентов." },
+  },
+];
+const CLASH_WORDS = {
+  en: { ...DUEL_WORDS.en, head: ["ONLY GENIUSES", "WIN ALL 3"], hook: "Only real geniuses win all three battles. Three seconds each. Ready?" },
+  ru: { ...DUEL_WORDS.ru, head: ["ТОЛЬКО ГЕНИИ", "ВЫИГРАЮТ ВСЕ 3"], hook: "Только настоящие гении выиграют все три битвы. По три секунды. Готов?" },
+};
+STORIES.clash = punchScenes("clash", CLASHES, CLASH_WORDS[STORY_LANG]);
+
 /** The file with the 3D pictures of a story. */
-const PICTURES = { duel: "punch", odd: "punch", truth: "punch", gone: "punch" }[STORY] ?? STORY;
+const PICTURES = { duel: "punch", odd: "punch", truth: "punch", gone: "punch", bet: "punch", myth: "punch", clash: "punch" }[STORY] ?? STORY;
 
 // a bedtime story, nothing to do with the game: a lighthouse that is afraid of the dark
 // (scripts/story-tale.js; its music comes from scripts/story-score.py)
