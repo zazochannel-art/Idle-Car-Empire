@@ -710,7 +710,39 @@ STORIES.tale = [
   { step: "end", say: "Спокойной ночи, Финн.", en: "Good night, Finn.", tail: 2.4 },
 ].map(({ step, ...s }) => ({ ...s, world: { step, lang: STORY_LANG }, look: "own", clean: true, pace: 1.08 }));
 /** Who speaks: the narrator is VOICE, the others are another voice, made smaller. */
-const CAST = { boat: { voice: "F1", pitch: 1.22, pace: 1.15 }, fly: { voice: "F1", pitch: 1.42, pace: 1.02 }, finn: { voice: "M3", pitch: 1.3, pace: 1.1 } };
+const CAST = {
+  boat: { voice: "F1", pitch: 1.22, pace: 1.15 }, fly: { voice: "F1", pitch: 1.42, pace: 1.02 }, finn: { voice: "M3", pitch: 1.3, pace: 1.1 },
+  pixel: { voice: "M3", pitch: 1.22, pace: 1.1 }, turbo: { voice: "M2", pitch: 1.04, pace: 1.22 }, baby: { voice: "F1", pitch: 1.38, pace: 1.05 },
+};
+
+// a story about cars, nothing to do with the game: Pixel, the slowest little car in town (scripts/story-pixel.js)
+STORIES.pixel = [
+  { step: "hook", say: "Эта машинка приехала последней. Но о ней говорит весь город!", en: "This little car came in last. But the whole town is talking about him!", min: 3 },
+  { step: "name", say: "Это Пиксель. Он маленький, старенький и очень медленный.", en: "This is Pixel. He's small, he's old, and he's very slow." },
+  { step: "race", say: "Сегодня большая гонка. Победитель получит золотой кубок!", en: "Today is the big race. The winner gets a golden cup!" },
+  { step: "turbo", by: "turbo", say: "Эй, улитка! Ты даже до финиша не доедешь!", en: "Hey, snail! You won't even make it to the finish!", tail: 0.3 },
+  { step: "small", by: "pixel", say: "Я постараюсь…", en: "I'll do my best…", tail: 0.5 },
+  { step: "go", say: "Три! Два! Один! Старт!", en: "Three! Two! One! Go!", sfx: "boom", tail: 0.6 },
+  { step: "fast", say: "Все уносятся вперёд. А Пиксель пыхтит позади.", en: "Everyone races ahead. And Pixel puffs along behind.", tail: 0.4 },
+  { step: "cry", say: "Вдруг он слышит, как кто-то плачет.", en: "Suddenly, he hears someone crying.", tail: 0.4 },
+  { step: "help", by: "baby", say: "Помогите! Я застрял!", en: "Help! I'm stuck!", tail: 0.5 },
+  { step: "choice", say: "До финиша ещё далеко. Если остановиться, точно проиграешь.", en: "The finish is still far away. If he stops, he will surely lose.", tail: 0.4 },
+  { step: "stop", say: "Пиксель смотрит на дорогу… и поворачивает к малышу.", en: "Pixel looks at the road… and turns toward the little one.", tail: 0.4 },
+  { step: "hold", by: "pixel", say: "Держись, малыш! Сейчас вытащу!", en: "Hold on, little one! I'll pull you out!", tail: 0.3 },
+  { step: "pull", say: "Он тянет изо всех сил. Колёса буксуют. Ещё чуть-чуть…", en: "He pulls with all his might. The wheels spin. Just a little more…", tail: 0.4 },
+  { step: "out", say: "Плюх! Тракторёнок свободен!", en: "Splash! The little tractor is free!", sfx: "pop", tail: 0.5 },
+  { step: "thanks", by: "baby", say: "Спасибо! Ты самый лучший!", en: "Thank you! You're the best!", tail: 0.4 },
+  { step: "last", say: "Пиксель приезжает на финиш последним.", en: "Pixel crosses the finish line last.", tail: 0.6 },
+  { step: "laugh", by: "turbo", say: "Ха-ха! Улитка всё-таки доползла!", en: "Ha ha! The snail made it after all!", tail: 0.4 },
+  { step: "twist", say: "Но тут к финишу подъезжает целая колонна тракторов!", en: "But then a whole line of tractors rolls up to the finish!", tail: 1.2 },
+  { step: "family", say: "Это семья малыша. Они приехали сказать спасибо!", en: "It's the little one's family. They came to say thank you!", tail: 0.4 },
+  { step: "cheer", say: "Би-би! Все сигналят Пикселю!", en: "Beep beep! Everyone honks for Pixel!", sfx: "fanfare", tail: 0.8 },
+  { step: "shame", say: "А Турбо смотрит на свой кубок… и ему почему-то совсем не весело.", en: "And Turbo looks at his cup… and somehow, he doesn't feel happy at all.", tail: 0.5 },
+  { step: "ask", by: "turbo", say: "Слушай… А можно в следующий раз я поеду с тобой?", en: "Hey… Next time, can I ride with you?", tail: 0.4 },
+  { step: "yes", by: "pixel", say: "Конечно! Вместе веселее!", en: "Of course! It's more fun together!", tail: 0.5 },
+  { step: "moral", say: "Иногда, чтобы стать настоящим победителем, нужно остановиться и помочь.", en: "Sometimes, to be a real winner, you have to stop and help.", tail: 0.6 },
+  { step: "end", say: "Пиксель. Самая медленная машинка в городе. И самая любимая.", en: "Pixel. The slowest little car in town. And the most loved.", tail: 2.4 },
+].map(({ step, ...s }) => ({ ...s, world: { step, lang: STORY_LANG, by: s.by }, look: "own", clean: true, pace: 1.1 }));
 
 // a date, and a factory that will not wait
 STORIES.date = [
@@ -822,7 +854,7 @@ mkdirSync(WORK, { recursive: true });
 await speak();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ["--autoplay-policy=no-user-gesture-required", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"] });
 const usesWorld = SCENES.some((s) => s.world);
-const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", ["space", "tale", "punch"].includes(PICTURES) || SONG ? `story-${PICTURES}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
+const world = usesWorld && (await build({ entryPoints: [join(ROOT, "scripts", ["space", "tale", "punch", "pixel"].includes(PICTURES) || SONG ? `story-${PICTURES}.js` : "story-world.js")], bundle: true, write: false, format: "iife", globalName: "World" }));
 const ctx = await browser.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
 const TYPES = { ".jpg": "image/jpeg", ".json": "application/json", ".wav": "audio/wav", ".webp": "image/webp" };
 await ctx.route("https://story.test/**", (route) => {
